@@ -1,0 +1,3303 @@
+<!DOCTYPE html>
+<html lang="cs" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:">
+<title>Signál</title>
+<style>:root {
+  --bg: #17211f; --plate: #24312e; --plate-edge: #3a4b46; --text: #e4e8dc; --muted: #a3b2a8;
+  --window: #0c1615; --key: #35463f; --key-hi: #4a5f56; --key-lo: #18221f;
+  --floor: #121b19; --bezel: #2d3d38; --lid: #4d6a62; --lid-side: #2b3d38; --well: #0c1615; --well-edge: #263632;
+  --accent: #8ccfbd; --lamp: #f2b84b; --flag: #ff6a33; --pole: #f3efe0; --bad: #ff8d6b; --hull: #cdd6cc; --horns: #cdd6cc;
+  --ring: #d5f2e6; --focus: #f2b84b; --primary: #f2b84b; --primary-text: #1d1503;
+  color-scheme: dark;
+}
+:root[data-theme=light] {
+  --bg: #cfd3c6; --plate: #e6e6da; --plate-edge: #b2b8a9; --text: #1f2a27; --muted: #4c5a53;
+  --window: #fbf8ee; --key: #f4f2e7; --key-hi: #ffffff; --key-lo: #a9b0a2;
+  --floor: #a3aca0; --bezel: #e9e8dc; --lid: #7f9a90; --lid-side: #566f66; --well: #fbf8ee; --well-edge: #d3d3c3;
+  --accent: #1d6a5a; --lamp: #a76500; --flag: #c93a0a; --pole: #18211e; --bad: #b02a06; --hull: #27322f; --horns: #27322f;
+  --ring: #0f5a4a; --focus: #a03c00; --primary: #1f5c4f; --primary-text: #ffffff;
+  color-scheme: light;
+}
+:root[data-theme=contrast] {
+  --bg: #fff; --plate: #fff; --plate-edge: #000; --text: #000; --muted: #000;
+  --window: #fff; --key: #fff; --key-hi: #000; --key-lo: #000;
+  --floor: #fff; --bezel: #fff; --lid: #000; --lid-side: #000; --well: #fff; --well-edge: #000;
+  --accent: #000; --lamp: #000; --flag: #fff; --pole: #fff; --bad: #000; --hull: #000; --horns: #000;
+  --ring: #000; --focus: #000; --primary: #000; --primary-text: #fff;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Avenir Next Condensed", "Segoe UI", system-ui, sans-serif;
+  font-size: 16px; line-height: 1.35; touch-action: manipulation;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+h1, h2, p, dl, dd { margin: 0; }
+button, input { font: inherit; color: inherit; }
+.sprite { position: absolute; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#particles { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* ---- rozložení ---- */
+#app {
+  height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px;
+  padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+}
+.plate { background: var(--plate); border: 1px solid var(--plate-edge); border-radius: 6px; padding: 6px; }
+.top { display: flex; align-items: stretch; gap: 6px; }
+h1 { display: none; font-size: 34px; font-weight: 600; line-height: 1; }
+.deck { container-type: size; display: grid; place-items: center; min-width: 0; }
+.deck .board { width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
+.top-buttons { display: flex; gap: 6px; margin-left: auto; }
+.top-buttons .key { width: 40px; padding: 0; }
+.top-buttons .key span { display: none; }
+.side { display: grid; gap: 6px; }
+.controls { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 6px; }
+.legend { display: none; }
+.readout {
+  background: var(--window); border-radius: 4px; padding: 5px 9px; height: 66px; font-size: 14px; line-height: 18px;
+  display: flex; align-items: center; user-select: text; overflow: hidden;
+}
+
+/* ---- přístrojové prvky ---- */
+.key {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 6px 10px; cursor: pointer;
+  background: var(--key); border: 1px solid var(--key-lo); border-radius: 5px; box-shadow: inset 0 1px 0 var(--key-hi), 0 2px 0 var(--key-lo);
+}
+.key:hover { background: var(--key-hi); }
+.key:active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--key-hi); }
+.key:disabled { opacity: .45; cursor: default; }
+.key.primary { background: var(--primary); color: var(--primary-text); box-shadow: 0 2px 0 var(--key-lo); }
+.key[aria-pressed=true]:not(#btn-sound) { color: var(--lamp); box-shadow: inset 0 0 0 2px var(--lamp), 0 2px 0 var(--key-lo); }
+.key.mode { min-height: 52px; font-size: 18px; }
+.icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.key .icon { --pole: currentColor; --flag: currentColor; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.board:focus, .board:focus-visible { outline: none; }
+.gauge { background: var(--window); border-radius: 4px; padding: 3px 8px; min-width: 54px; }
+.gauge small, .level-text small { display: block; font-size: 12px; line-height: 14px; color: var(--muted); }
+.gauge output { display: block; font-size: 21px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.level-button { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0 4px 0 0; text-align: left; cursor: pointer; min-width: 0; min-height: 44px; }
+.level-text { min-width: 0; line-height: 17px; }
+.level-number { display: grid; place-items: center; flex: none; width: 36px; height: 40px; background: var(--lamp); color: var(--plate); font-size: 22px; font-weight: 700; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+
+/* ---- deska ---- */
+.board { display: block; overflow: visible; -webkit-user-select: none; user-select: none; }
+#board, #tutorial-board { touch-action: none; cursor: pointer; }
+.bezel-edge { fill: var(--bezel); }
+.bezel-floor { fill: var(--floor); }
+.cell { --d: 0ms; }
+.body, .lid, .flag, .mine, .beacon, .num { transform-box: fill-box; transform-origin: center; }
+.well { fill: var(--well); stroke: var(--well-edge); stroke-width: 2; }
+.lid-side { fill: var(--lid-side); }
+.lid-cap { fill: var(--lid); }
+.lid { transition: opacity .18s ease-in var(--d), transform .22s ease-in var(--d); }
+.num { fill: var(--tone); font-size: 43px; font-weight: 600; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.dot { fill: var(--muted); opacity: 0; }
+.num, .mine, .beacon, .flag, .cross { opacity: 0; }
+.cell[data-state=open] .lid, .cell[data-state=zero] .lid, .cell[data-state=mine] .lid, .cell[data-state=boom] .lid, .cell[data-state=beacon] .lid { opacity: 0; transform: scale(.72); }
+.cell[data-state=open] .num, .cell[data-state=zero] .num { opacity: 1; }
+.cell[data-state=zero] .dot { opacity: .55; }
+.cell[data-state=zero] .num:not(:empty) { font-size: 34px; }
+.cell[data-state=mine] .mine, .cell[data-state=boom] .mine, .cell[data-state=beacon] .beacon { opacity: 1; }
+.cell[data-state=boom] .well { fill: var(--flag); }
+.cell[data-state=boom] { --hull: #1c0f08; --horns: #1c0f08; }
+.negative .well { stroke: var(--bad); stroke-width: 6; }
+.negative .num { fill: var(--bad); text-decoration: underline; }
+.flag { transform: translateY(-34px) rotate(-14deg); transition: opacity .16s, transform .2s ease-in; }
+.cell[data-state=flag] .flag, .cell[data-state=wrong] .flag { opacity: 1; transform: none; animation: plant .42s ease-out; }
+.cell[data-state=wrong] .cross { opacity: 1; }
+.cross { stroke: var(--bad); stroke-width: 8; stroke-linecap: round; }
+.pole { fill: none; stroke: var(--pole); stroke-width: 5; stroke-linecap: round; }
+.cloth { fill: var(--flag); stroke: var(--flag); stroke-width: 3; stroke-linejoin: round; }
+.horns { stroke: var(--horns); stroke-width: 6; stroke-linecap: round; }
+.hull { fill: var(--hull); stroke: var(--horns); stroke-width: 3; }
+.shine { fill: none; stroke: var(--well); stroke-width: 3; stroke-linecap: round; }
+.tower { fill: var(--pole); }
+.lamp { fill: var(--lamp); }
+.beam { fill: var(--lamp); opacity: .5; }
+
+.ring, .mark { fill: none; pointer-events: none; opacity: 0; stroke: var(--ring); stroke-width: 5; }
+.h0 .ring { opacity: 1; stroke-width: 7; }
+.h1 .ring { opacity: .8; }
+.h2 .ring { opacity: .45; stroke-width: 4; }
+.h3 .ring { opacity: .22; stroke-width: 3; }
+.selected .mark { opacity: 1; stroke: var(--focus); stroke-width: 9; }
+.source .mark { opacity: 1; stroke: var(--accent); stroke-width: 7; stroke-dasharray: 16 9; }
+.hint .mark { opacity: 1; stroke: var(--lamp); stroke-width: 10; animation: beckon 1.1s ease-in-out infinite; }
+.glow-face { fill: var(--lamp); opacity: 0; pointer-events: none; }
+.busy .lid { animation: tuning 1s ease-in-out infinite alternate; }
+
+.just[data-state=open] .num, .just[data-state=zero] .dot { animation: lit .34s ease-out var(--d) backwards; }
+.just .glow-face { animation: flash .3s ease-out var(--d); }
+.pulse .ring { animation: ping .5s ease-out var(--d) backwards; }
+.reveal-mine[data-state=mine] .mine, .reveal-mine[data-state=wrong] .cross { animation: surface .35s ease-out var(--d) backwards; }
+.glow[data-state=beacon] .beacon { animation: surface .6s ease-out var(--d) backwards; }
+.shake .body { animation: shake .34s linear; }
+.quake { animation: quake .55s linear; }
+
+@keyframes lit { from { opacity: 0; transform: scale(1.5); } 60% { opacity: 1; transform: scale(1.12); } }
+@keyframes flash { from { opacity: 0; } 30% { opacity: .5; } to { opacity: 0; } }
+@keyframes ping { from { opacity: 0; transform: scale(.8); } 35% { opacity: 1; } }
+@keyframes plant { from { opacity: 0; transform: translateY(-34px) rotate(-14deg); } 45% { opacity: 1; transform: translateY(3px) rotate(9deg); } 72% { transform: rotate(-5deg); } }
+@keyframes surface { from { opacity: 0; transform: scale(.3); } 70% { opacity: 1; transform: scale(1.12); } }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@keyframes quake { 10% { transform: translate(-9px, 5px); } 25% { transform: translate(8px, -6px); } 42% { transform: translate(-6px, -3px); } 60% { transform: translate(4px, 3px); } 80% { transform: translate(-2px, 1px); } }
+@keyframes beckon { 50% { opacity: .35; } }
+@keyframes tuning { from { opacity: 1; } to { opacity: .72; } }
+.ring { transform-box: fill-box; transform-origin: center; }
+
+/* ---- dialogy ---- */
+dialog {
+  background: var(--plate); color: var(--text); border: 1px solid var(--plate-edge); border-radius: 8px; padding: 18px;
+  width: min(440px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto;
+}
+dialog::backdrop { background: rgb(5 12 11 / .62); }
+dialog h2 { font-size: 25px; line-height: 1.15; font-weight: 600; margin-bottom: 10px; }
+.dialog-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.dialog-buttons .key { flex: 1 1 auto; }
+.level-list { display: grid; gap: 6px; }
+.level-row { display: grid; grid-template-columns: 40px 1fr auto; column-gap: 10px; align-items: center; text-align: left; background: var(--window); border: 2px solid transparent; border-radius: 5px; padding: 6px 12px 6px 8px; cursor: pointer; }
+.level-row .level-number { grid-row: span 2; }
+.level-row[aria-current=true] { border-color: var(--lamp); }
+.level-row:hover { border-color: var(--accent); }
+.level-title { font-size: 18px; }
+.level-mines { display: flex; align-items: center; gap: 6px; }
+.level-mines svg { width: 22px; height: 22px; }
+.level-record { grid-column: 2 / 4; font-size: 14px; color: var(--muted); }
+fieldset { border: 0; padding: 0; margin: 0 0 8px; }
+legend { padding: 0 0 6px; }
+.themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.themes legend { grid-column: 1 / -1; }
+.themes label { position: relative; }
+.themes input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.themes span { display: grid; place-items: center; min-height: 44px; background: var(--window); border: 2px solid transparent; border-radius: 5px; }
+.themes input:checked + span { border-color: var(--lamp); }
+.themes input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+.row input[type=range] { width: 58%; }
+.row input { accent-color: var(--lamp); }
+.row input[type=checkbox] { width: 24px; height: 24px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; }
+.stats div { background: var(--window); border-radius: 4px; padding: 6px 12px; }
+.stats dt { font-size: 14px; color: var(--muted); }
+.stats dd { font-size: 23px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.tutorial .step { color: var(--muted); font-size: 14px; }
+.tutorial #tutorial-text { min-height: 5.4em; }
+.tutorial .board { width: min(100%, (100dvh - 330px) * var(--ratio)); min-width: 200px; aspect-ratio: var(--ratio); margin: 14px auto 0; }
+
+/* ---- větší obrazovky ---- */
+@media (max-width: 380px) {
+  .top { gap: 4px; }
+  .level-button { gap: 5px; font-size: 14px; padding: 0; }
+  .level-number { width: 30px; height: 34px; font-size: 18px; }
+  .gauge { min-width: 0; padding: 3px 6px; }
+  .gauge output { font-size: 18px; }
+  .top-buttons { gap: 4px; }
+  .top-buttons .key { width: 34px; }
+  .controls .key { font-size: 15px; padding: 6px; gap: 5px; }
+}
+@media (min-width: 600px) and (orientation: portrait) {
+  #app { gap: 46px; padding: 14px; }
+  .deck { margin: 0 14px; }
+  h1 { display: block; align-self: center; margin: 0 14px 0 8px; }
+  .plate { padding: 10px; }
+  .top { gap: 12px; }
+  .top-buttons .key { width: 56px; min-height: 56px; }
+  .gauge { min-width: 84px; padding: 4px 12px; }
+  .gauge output { font-size: 28px; line-height: 32px; }
+  .readout { font-size: 18px; line-height: 23px; padding: 6px 14px; }
+  .key.mode { min-height: 64px; }
+}
+@media (orientation: landscape) {
+  #app { grid-template: minmax(0, 1fr) / minmax(150px, 1fr) minmax(0, auto) minmax(150px, 1fr); padding: 10px; gap: 10px; }
+  .deck { width: min(100vw - 340px, (100dvh - 24px) * .82); }
+  .top { flex-direction: column; justify-self: end; align-self: center; width: 100%; max-width: 250px; }
+  .side { justify-self: start; align-self: center; width: 100%; max-width: 330px; }
+  .top-buttons { flex-direction: column; margin: 0; }
+  .top-buttons .key { width: 100%; justify-content: flex-start; padding: 6px 12px; }
+  .top-buttons .key span { display: inline; }
+  .controls { grid-template-columns: 1fr 1fr; }
+  .key.mode { grid-column: 1 / -1; }
+  .readout { height: 118px; align-items: flex-start; }
+}
+@media (orientation: landscape) and (min-height: 600px) {
+  #app { padding: 16px; gap: 40px; grid-template-columns: minmax(190px, 1fr) minmax(0, auto) minmax(230px, 1fr); }
+  .deck { width: min(100vw - 540px, (100dvh - 24px) * .82); }
+  h1 { display: block; margin: 4px 0 12px; }
+  .plate { padding: 14px; }
+  .top { gap: 10px; }
+  .side { gap: 12px; }
+  .gauge { padding: 6px 14px; }
+  .gauge output { font-size: 32px; line-height: 36px; }
+  .readout { font-size: 17px; line-height: 23px; padding: 10px 14px; height: 162px; }
+}
+@media (orientation: landscape) and (min-height: 720px) {
+  .legend { display: grid; gap: 10px; font-size: 15px; color: var(--muted); }
+  .legend-rings { width: 74%; margin: 10px auto; aspect-ratio: var(--ratio); }
+  .legend-scale { display: flex; justify-content: space-between; background: var(--window); border-radius: 4px; padding: 6px 14px; font-size: 21px; font-weight: 600; }
+}
+@media (orientation: landscape) and (min-height: 1200px) {
+  .top { max-width: 320px; }
+  .side { max-width: 440px; }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  .top { gap: 3px; padding: 4px; }
+  .top-buttons { flex-direction: row; }
+  .top-buttons .key { justify-content: center; padding: 0; }
+  .top-buttons .key span { display: none; }
+  .side { padding: 4px; }
+  .readout { height: 142px; padding: 5px 8px; font-size: 13px; line-height: 16px; }
+  .controls .key:not(.mode) .icon { display: none; }
+  .controls .key { font-size: 14px; padding: 4px; }
+}
+
+/* ---- kontrastní režim: jen černá a bílá, bez pohybu a průhlednosti ---- */
+[data-theme=contrast] * { animation: none !important; transition: none !important; }
+[data-theme=contrast] dialog::backdrop { background: #fff; }
+[data-theme=contrast] .key { box-shadow: none; border: 2px solid #000; }
+[data-theme=contrast] .key:hover { background: #fff; }
+[data-theme=contrast] .key.primary, [data-theme=contrast] .key[aria-pressed=true]:not(#btn-sound) { background: #000; color: #fff; }
+[data-theme=contrast] .key:disabled { opacity: 1; background: #fff; color: #000; border-style: dashed; }
+[data-theme=contrast] .gauge, [data-theme=contrast] .readout, [data-theme=contrast] .stats div, [data-theme=contrast] .level-row, [data-theme=contrast] .themes span, [data-theme=contrast] .legend-scale { border: 1px solid #000; }
+[data-theme=contrast] .level-row[aria-current=true], [data-theme=contrast] .themes input:checked + span { border: 4px solid #000; }
+[data-theme=contrast] .level-number { color: #fff; }
+[data-theme=contrast] .bezel-edge { stroke: #000; stroke-width: 3; }
+[data-theme=contrast] .lid-side { fill: #000; }
+[data-theme=contrast] .cell[data-state=zero] .dot { opacity: 1; }
+[data-theme=contrast] .cell[data-state=boom] .well { fill: #000; }
+[data-theme=contrast] .cell[data-state=boom] { --hull: #fff; --horns: #fff; }
+[data-theme=contrast] .cell[data-state=beacon] { --pole: #000; }
+[data-theme=contrast] .beam { opacity: 1; }
+[data-theme=contrast] .shine { stroke: #fff; }
+[data-theme=contrast] .cell[data-state=hidden], [data-theme=contrast] .cell[data-state=flag], [data-theme=contrast] .cell[data-state=wrong] { --ring: #fff; --focus: #fff; --accent: #fff; --lamp: #fff; --bad: #fff; }
+[data-theme=contrast] .h1 .ring { opacity: 1; stroke-width: 6; }
+[data-theme=contrast] .h2 .ring { opacity: 1; stroke-width: 3; }
+[data-theme=contrast] .h3 .ring { opacity: 1; stroke-width: 3; stroke-dasharray: 5 10; }
+[data-theme=contrast] .h0 .ring { stroke-width: 11; }
+[data-theme=contrast] .selected .mark { stroke-width: 13; }
+[data-theme=contrast] .negative .well { stroke-width: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-flag" viewBox="-30 -36 60 72"><path class="pole" d="M-10-28V28"/><path class="cloth" d="M-8-28 20-17-8-5Z"/><path class="pole" d="M-19 28H0"/></symbol>
+  <symbol id="i-mine" viewBox="-36 -36 72 72"><g class="horns"><path d="M0-32V32M-32 0H32M-22-22 22 22M22-22-22 22"/></g><circle class="hull" r="21"/><path class="shine" d="M-12-5A13 13 0 0 1-3-13"/></symbol>
+  <symbol id="i-beacon" viewBox="-36 -36 72 72"><path class="beam" d="M-9-13-32-23V-3ZM9-13 32-23V-3Z"/><path class="tower" d="M-8-4H8L13 28H-13Z"/><rect class="lamp" x="-9" y="-21" width="18" height="16" rx="2"/><path class="tower" d="M-12-21 0-31 12-21Z"/></symbol>
+  <symbol id="i-new" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.3-5.2M19 3v5h-5"/></symbol>
+  <symbol id="i-hint" viewBox="0 0 24 24"><path d="M8.5 15.5a6 6 0 1 1 7 0V18h-7zM10 21h4"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></symbol>
+  <symbol id="i-residual" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9zM8.5 12h7"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 5.5a6.5 6.5 0 1 0 6.5 6.5M12 2a10 10 0 1 0 10 10"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+</svg>
+
+<div id="app">
+  <header class="plate top">
+    <h1>Signál</h1>
+    <button id="btn-level" class="level-button" type="button"><span id="level-number" class="level-number"></span><span class="level-text"><small>Úroveň</small><span id="level-name"></span></span></button>
+    <div class="gauge"><small>Miny</small><output id="mines">0</output></div>
+    <div class="gauge"><small>Čas</small><output id="time">0:00</output></div>
+    <div class="top-buttons">
+      <button id="btn-new" class="key" type="button" aria-label="Nová hra" title="Nová hra (N)"><svg class="icon"><use href="#i-new"/></svg><span>Nová hra</span></button>
+      <button id="btn-sound" class="key" type="button" aria-label="Zvuk" title="Zvuk (M)"><svg class="icon"><use href="#i-sound"/></svg><span>Zvuk</span></button>
+      <button id="btn-settings" class="key" type="button" aria-label="Nastavení" title="Nastavení"><svg class="icon"><use href="#i-settings"/></svg><span>Nastavení</span></button>
+    </div>
+  </header>
+
+  <main class="deck">
+    <svg id="board" class="board" tabindex="0" role="application" aria-label="Hrací deska. Šipky posouvají výběr, Enter odkrývá, F vlajka, C rychlé odkrytí."></svg>
+  </main>
+
+  <section class="plate side">
+    <p id="readout" class="readout"></p>
+    <div class="controls">
+      <button id="btn-mode" class="key mode" type="button" aria-pressed="false"><svg class="icon"><use href="#i-open"/></svg><span id="mode-text">Odkrývám</span></button>
+      <button id="btn-hint" class="key" type="button" title="Nápověda (H)"><svg class="icon"><use href="#i-hint"/></svg><span>Nápověda</span></button>
+      <button id="btn-residual" class="key" type="button" aria-pressed="false" title="Zbytkový signál (R)"><svg class="icon"><use href="#i-residual"/></svg><span>Zbytek</span></button>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <svg id="legend-rings" class="board legend-rings"></svg>
+      <p>Mina přidává svému políčku a první vrstvě 3, druhé vrstvě 2, třetí vrstvě 1. Číslo je součet všech min.</p>
+      <div id="legend-scale" class="legend-scale"></div>
+    </div>
+  </section>
+</div>
+
+<canvas id="particles" aria-hidden="true"></canvas>
+<p id="announcer" class="visually-hidden" aria-live="polite"></p>
+
+<dialog id="dlg-level" aria-labelledby="dlg-level-title">
+  <h2 id="dlg-level-title">Vyber úroveň</h2>
+  <div id="level-list" class="level-list"></div>
+  <div class="dialog-buttons"><button class="key" data-close type="button"><span>Zavřít</span></button></div>
+</dialog>
+
+<dialog id="dlg-settings" aria-labelledby="dlg-settings-title">
+  <h2 id="dlg-settings-title">Nastavení</h2>
+  <fieldset class="themes"><legend>Vzhled</legend>
+    <label><input type="radio" name="theme" value="dark"><span>Tmavý</span></label>
+    <label><input type="radio" name="theme" value="light"><span>Světlý</span></label>
+    <label><input type="radio" name="theme" value="contrast"><span>Kontrast</span></label>
+  </fieldset>
+  <label class="row"><span>Hudba</span><input id="vol-music" type="range" min="0" max="100" step="5"></label>
+  <label class="row"><span>Efekty</span><input id="vol-effects" type="range" min="0" max="100" step="5"></label>
+  <label class="row check"><span>Ztlumit všechen zvuk</span><input id="set-muted" type="checkbox"></label>
+  <label class="row check"><span>Ukazovat zbytkový signál</span><input id="set-residual" type="checkbox"></label>
+  <div class="dialog-buttons"><button id="btn-tutorial" class="key" type="button"><span>Otevřít návod</span></button><button class="key primary" data-close type="button"><span>Hotovo</span></button></div>
+</dialog>
+
+<dialog id="dlg-result" aria-labelledby="result-title">
+  <h2 id="result-title"></h2>
+  <p id="result-text"></p>
+  <dl id="result-stats" class="stats"></dl>
+  <div class="dialog-buttons">
+    <button id="btn-again" class="key primary" type="button"><span>Nová hra</span></button>
+    <button id="btn-replay" class="key" type="button"><span>Stejná deska</span></button>
+    <button id="btn-share" class="key" type="button"><span>Kopírovat odkaz</span></button>
+    <button class="key" data-close type="button"><span>Prohlédnout desku</span></button>
+  </div>
+</dialog>
+
+<dialog id="dlg-tutorial" class="tutorial" aria-labelledby="tutorial-title">
+  <p id="tutorial-step" class="step"></p>
+  <h2 id="tutorial-title"></h2>
+  <p id="tutorial-text" aria-live="polite"></p>
+  <svg id="tutorial-board" class="board" tabindex="0" role="application" aria-label="Cvičná deska"></svg>
+  <div class="dialog-buttons"><button id="tutorial-skip" class="key" type="button"><span>Přeskočit návod</span></button><button id="tutorial-next" class="key primary" type="button"><span>Další</span></button></div>
+</dialog>
+
+<script type="text/plain" id="music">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gj4AHpJFK4FSgkUAHpJIK4FSgkgAHpJMK4FSgkwAHpJNN4FSgk0AHpJMK4FSgkwAHpJIK4FSgkgAHpJFK4FSgkUAHpI+NIFSgj4AHpJBKIFSgkEAHpJFKIFSgkUAHpJKKIFSgkoAHpJNNIFSgk0AHpJKKIFSgkoAHpJFKIFSgkUAHpJBKIFSgkEAHpI+N4FSgj4AHpJBK4FSgkEAHpJFK4FSgkUAHpJKK4FSgkoAHpJNN4FSgk0AHpJKK4FSgkoAHpJFK4FSgkUAHpJBK4FSgkEAHpI+NIFSgj4AHpJGKIFSgkYAHpJDKIFSgkMAHpJKKIFSgkoAHpJGNIFSgkYAHpJNKIFSgk0AHpJKKIFSgkoAHpJDKIFSgkMAHpI+N4FSgj4AHpJGK4FSgkYAHpJDK4FSgkMAHpJKK4FSgkoAHpJGN4FSgkYAHpJNK4FSgk0AHpJKK4FSgkoAHpJDK4FSgkMAHpJANIFSgkAAHpJFKIFSgkUAHpJDKIFSgkMAHpJKKIFSgkoAHpJFNIFSgkUAHpJMKIFSgkwAHpJKKIFSgkoAHpJDKIFSgkMAHpJAN4FSgkAAHpJFK4FSgkUAHpJDK4FSgkMAHpJIK4FSgkgAHpJFN4FSgkUAHpJMK4FSgkwAHpJIK4FSgkgAHpJDK4FSgkMAHpI+NIFSgj4AHpJIKIFSgkgAHpJFKIFSgkUAHpJMKIFSgkwAHpJINIFSgkgAHpJNKIFSgk0AHpJMKIFSgkwAHpJFKIFSgkUAHpI+N4FSgj4AHpJFK4FSgkUAHpJBK4FSgkEAHpJKK4FSgkoAHpJFN4FSgkUAHpJNK4FSgk0AHpJKK4FSgkoAHpJBK4FSgkEAHpI8NIFSgjwAHpJFKIFSgkUAHpJBKIFSgkEAHpJIKIFSgkgAHpJFNIFSgkUAHpJMKIFSgkwAHpJIKIFSgkgAHpJBKIFSgkEAHpI8N4FSgjwAHpJFK4FSgkUAHpJDK4FSgkMAHpJIK4FSgkgAHpJFN4FSgkUAHpJMK4FSgkwAHpJIK4FSgkgAHpJDK4FSgkMAHpJNNIFSgk0AHpJGKIFSgkYAHpJKKIFSgkoAHpJDKIFSgkMAHpJGNIFSgkYAHpI+KIFSgj4AHpJDKIFSgkMAHpJGKIFSgkYAHpJMN4FSgkwAHpJFK4FSgkUAHpJKK4FSgkoAHpJBK4FSgkEAHpJFN4FSgkUAHpI+K4FSgj4AHpJBK4FSgkEAHpJFK4FSgkUAHpJNNIFSgk0AHpJGKIFSgkYAHpJKKIFSgkoAHpJDKIFSgkMAHpJGNIFSgkYAHpI/KIFSgj8AHpJDKIFSgkMAHpJGKIFSgkYAHpJMN4FSgkwAHpJFK4FSgkUAHpJIK4FSgkgAHpJDK4FSgkMAHpJFN4FSgkUAHpJAK4FSgkAAHpJDK4FSgkMAHpJFK4FSgkUAHpJNNIFSgk0AHpJIKIFSgkgAHpJMKIFSgkwAHpJFKIFSgkUAHpJINIFSgkgAHpI+KIFSgj4AHpJFKIFSgkUAHpJIKIFSgkgAHpJNN4FSgk0AHpJFK4FSgkUAHpJKK4FSgkoAHpJBK4FSgkEAHpJFN4FSgkUAHpI+K4FSgj4AHpJBK4FSgkEAHpJFK4FSgkUAHpJMNIFSgkwAHpJFKIFSgkUAHpJIKIFSgkgAHpJBKIFSgkEAHpJFNIFSgkUAHpI8KIFSgjwAHpJBKIFSgkEAHpJFKIFSgkUAHpJMN4FSgkwAHpJFK4FSgkUAHpJIK4FSgkgAHpJDK4FSgkMAHpJFN4FSgkUAHpI8K4FSgjwAHpJDK4FSgkMAHpJFK4FSgkUAHpI+NIFSgj4AHpJDKIFSgkMAHpJGKIFSgkYAHpJKKIFSgkoAHpJNNIFSgk0AHpJKKIFSgkoAHpJGKIFSgkYAHpJDKIFSgkMAHpI+N4FSgj4AHpJBK4FSgkEAHpJFK4FSgkUAHpJKK4FSgkoAHpJNN4FSgk0AHpJKK4FSgkoAHpJFK4FSgkUAHpJBK4FSgkEAHpJANIFSgkAAHpJDKIFSgkMAHpJFKIFSgkUAHpJKKIFSgkoAHpJMNIFSgkwAHpJKKIFSgkoAHpJFKIFSgkUAHpJDKIFSgkMAHpJAN4FSgkAAHpJDK4FSgkMAHpJFK4FSgkUAHpJJK4FSgkkAHpJMN4FSgkwAHpJJK4FSgkkAHpJFK4FSgkUAHpJDK4FSgkMAHpI+NIFSgj4AHpJBKIFSgkEAHpJFKIFSgkUAHpJKKIFSgkoAHpJNNIFSgk0AHpJKKIFSgkoAHpJFKIFSgkUAHpJBKIFSgkEAHpI8N4FSgjwAHpJDK4FSgkMAHpJFK4FSgkUAHpJIK4FSgkgAHpJMN4FSgkwAHpJIK4FSgkgAHpJFK4FSgkUAHpJDK4FSgkMAHpJANIFSgkAAHpJDKIFSgkMAHpJFKIFSgkUAHpJIKIFSgkgAHpJMNIFSgkwAHpJIKIFSgkgAHpJFKIFSgkUAHpJDKIFSgkMAHpI+N4FSgj4AHpJFK4FSgkUAHpJIK4FSgkgAHpJMK4FSgkwAHpJNN4FSgk0AHpJMK4FSgkwAHpJIK4FSgkgAHpJFK4FSgkUAHpI+NIFSgj4AHpJGKIFSgkYAHpJDKIFSgkMAHpJKKIFSgkoAHpJGNIFSgkYAHpJNKIFSgk0AHpJKKIFSgkoAHpJDKIFSgkMAHpI8N4FSgjwAHpJFK4FSgkUAHpJDK4FSgkMAHpJIK4FSgkgAHpJFN4FSgkUAHpJMK4FSgkwAHpJIK4FSgkgAHpJDK4FSgkMAHpI8NIFSgjwAHpJFKIFSgkUAHpJBKIFSgkEAHpJIKIFSgkgAHpJFNIFSgkUAHpJMKIFSgkwAHpJIKIFSgkgAHpJBKIFSgkEAHpJAN4FSgkAAHpJFK4FSgkUAHpJDK4FSgkMAHpJKK4FSgkoAHpJFN4FSgkUAHpJMK4FSgkwAHpJKK4FSgkoAHpJDK4FSgkMAHpI+NIFSgj4AHpJFKIFSgkUAHpJBKIFSgkEAHpJKKIFSgkoAHpJFNIFSgkUAHpJNKIFSgk0AHpJKKIFSgkoAHpJBKIFSgkEAHpJAN4FSgkAAHpJFK4FSgkUAHpJDK4FSgkMAHpJIK4FSgkgAHpJFN4FSgkUAHpJMK4FSgkwAHpJIK4FSgkgAHpJDK4FSgkMAHpI+NIFSgj4AHpJGKIFSgkYAHpJDKIFSgkMAHpJKKIFSgkoAHpJGNIFSgkYAHpJNKIFSgk0AHpJKKIFSgkoAHpJDKIFSgkMAHpI8N4FSgjwAHpJFK4FSgkUAHpJBK4FSgkEAHpJIK4FSgkgAHpJFN4FSgkUAHpJMK4FSgkwAHpJIK4FSgkgAHpJBK4FSgkEAHpJNNIFSgk0AHpJGKIFSgkYAHpJKKIFSgkoAHpJDKIFSgkMAHpJGNIFSgkYAHpI/KIFSgj8AHpJDKIFSgkMAHpJGKIFSgkYAHpJNN4FSgk0AHpJGK4FSgkYAHpJKK4FSgkoAHpJDK4FSgkMAHpJGN4FSgkYAHpI+K4FSgj4AHpJDK4FSgkMAHpJGK4FSgkYAHpJMNIFSgkwAHpJFKIFSgkUAHpJKKIFSgkoAHpJDKIFSgkMAHpJFNIFSgkUAHpJAKIFSgkAAHpJDKIFSgkMAHpJFKIFSgkUAHpJMN4FSgkwAHpJFK4FSgkUAHpJJK4FSgkkAHpJDK4FSgkMAHpJFN4FSgkUAHpJAK4FSgkAAHpJDK4FSgkMAHpJFK4FSgkUAHpJNNIFSgk0AHpJIKIFSgkgAHpJMKIFSgkwAHpJFKIFSgkUAHpJINIFSgkgAHpI+KIFSgj4AHpJFKIFSgkUAHpJIKIFSgkgAHpJNN4FSgk0AHpJFK4FSgkUAHpJKK4FSgkoAHpJBK4FSgkEAHpJFN4FSgkUAHpI+K4FSgj4AHpJBK4FSgkEAHpJFK4FSgkUAHpJMNIFSgkwAHpJFKIFSgkUAHpJIKIFSgkgAHpJBKIFSgkEAHpJFNIFSgkUAHpI8KIFSgjwAHpJBKIFSgkEAHpJFKIFSgkUAHpJMN4FSgkwAHpJFK4FSgkUAHpJIK4FSgkgAHpJDK4FSgkMAHpJFN4FSgkUAHpI8K4FSgjwAHpJDK4FSgkMAHpJFK4FSgkUAHpI+NIFSgj4AHpJDKIFSgkMAHpJGKIFSgkYAHpJKKIFSgkoAHpJNNIFSgk0AHpJKKIFSgkoAHpJGKIFSgkYAHpJDKIFSgkMAHpI+N4FSgj4AHpJBK4FSgkEAHpJFK4FSgkUAHpJKK4FSgkoAHpJMN4FSgkwAHpJKK4FSgkoAHpJFK4FSgkUAHpJBK4FSgkEAHpI/NIFSgj8AHpJDKIFSgkMAHpJGKIFSgkYAHpJKKIFSgkoAHpJNNIFSgk0AHpJKKIFSgkoAHpJGKIFSgkYAHpJDKIFSgkMAHpJAN4FSgkAAHpJDK4FSgkMAHpJFK4FSgkUAHpJIK4FSgkgAHpJMN4FSgkwAHpJIK4FSgkgAHpJFK4FSgkUAHpJDK4FSgkMAHpI+NIFSgj4AHpJFKIFSgkUAHpJIKIFSgkgAHpJMKIFSgkwAHpJNNIFSgk0AHpJMKIFSgkwAHpJIKIFSgkgAHpJFKIFSgkUAHpI+N4FSgj4AHpJBK4FSgkEAHpJFK4FSgkUAHpJKK4FSgkoAHpJNN4FSgk0AHpJKK4FSgkoAHpJFK4FSgkUAHpJBK4FSgkEAHpI8NIFSgjwAHpJBKIFSgkEAHpJFKIFSgkUAHpJIKIFSgkgAHpJMNIFSgkwAHpJIKIFSgkgAHpJFKIFSgkUAHpJBKIFSgkEAHpI8N4FSgjwAHpJDK4FSgkMAHpJFK4FSgkUAHpJIK4FSgkgAHpJMN4FSgkwAHpJIK4FSgkgAHpJFK4FSgkUAHpJDK4FSgkMAHpI+NIFSgj4AHpJGKIFSgkYAHpJDKIFSgkMAHpJKKIFSgkoAHpJGNIFSgkYAHpJNKIFSgk0AHpJKKIFSgkoAHpJDKIFSgkMAHpI+N4FSgj4AHpJFK4FSgkUAHpJBK4FSgkEAHpJKK4FSgkoAHpJFN4FSgkUAHpJNK4FSgk0AHpJKK4FSgkoAHpJBK4FSgkEAHpJANIFSgkAAHpJFKIFSgkUAHpJDKIFSgkMAHpJKKIFSgkoAHpJFNIFSgkUAHpJMKIFSgkwAHpJKKIFSgkoAHpJDKIFSgkMAHpJAN4FSgkAAHpJFK4FSgkUAHpJDK4FSgkMAHpJJK4FSgkkAHpJFN4FSgkUAHpJMK4FSgkwAHpJJK4FSgkkAHpJDK4FSgkMAHpI+NIFSgj4AHpJGKIFSgkYAHpJDKIFSgkMAHpJKKIFSgkoAHpJGNIFSgkYAHpJNKIFSgk0AHpJKKIFSgkoAHpJDKIFSgkMAHpI+N4FSgj4AHpJFK4FSgkUAHpJBK4FSgkEAHpJKK4FSgkoAHpJFN4FSgkUAHpJMK4FSgkwAHpJKK4FSgkoAHpJBK4FSgkEAHpI+NIFSgj4AHpJFKIFSgkUAHpJBKIFSgkEAHpJKKIFSgkoAHpJFNIFSgkUAHpJNKIFSgk0AHpJKKIFSgkoAHpJBKIFSgkEAHpJAN4FSgkAAHpJFK4FSgkUAHpJDK4FSgkMAHpJIK4FSgkgAHpJFN4FSgkUAHpJMK4FSgkwAHpJIK4FSgkgAHpJDK4FSgkMAHpJNNIFSgk0AHpJGKIFSgkYAHpJKKIFSgkoAHpJDKIFSgkMAHpJGNIFSgkYAHpI+KIFSgj4AHpJDKIFSgkMAHpJGKIFSgkYAHpJNN4FSgk0AHpJFK4FSgkUAHpJKK4FSgkoAHpJBK4FSgkEAHpJFN4FSgkUAHpI+K4FSgj4AHpJBK4FSgkEAHpJFK4FSgkUAHpJMNIFSgkwAHpJFKIFSgkUAHpJKKIFSgkoAHpJDKIFSgkMAHpJFNIFSgkUAHpJAKIFSgkAAHpJDKIFSgkMAHpJFKIFSgkUAHpJMN4FSgkwAHpJFK4FSgkUAHpJIK4FSgkgAHpJDK4FSgkMAHpJFN4FSgkUAHpJAK4FSgkAAHpJDK4FSgkMAHpJFK4FSgkUAHv8vAE1UcmsAAAbRAP8DBnBsb2NoeQDDWQCTOS4APC4AQC4AQS6ObIM5AAA8AABAAABBABSTOS4APC4AQC4AQS6ObIM5AAA8AABAAABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTNy4AOS4APi4AQC6ObIM3AAA5AAA+AABAABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4APC4AQC4AQS6ObIM5AAA8AABAAABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4APC4AQC4AQy6ObIM5AAA8AABAAABDABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4APi4AQC4ARS6ObIM5AAA+AABAAABFABSTNy4AOi4APi4AQS6ObIM3AAA6AAA+AABBABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4APC4AQC4AQS6ObIM5AAA8AABAAABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4APC4AQC4AQy6ObIM5AAA8AABAAABDABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTNy4AOS4APi4AQC6ObIM3AAA5AAA+AABAABSTNy4AOS4APS4AQC6ObIM3AAA5AAA9AABAABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4APC4AQC4AQS6ObIM5AAA8AABAAABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4APC4AQC4AQy6ObIM5AAA8AABAAABDABSTNy4AOS4APi4AQC6ObIM3AAA5AAA+AABAABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4APC4AQC4AQy6ObIM5AAA8AABAAABDABSTNy4AOi4APi4AQS6ObIM3AAA6AAA+AABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTNy4AOS4APi4AQC6ObIM3AAA5AAA+AABAABSTNy4AOS4APS4AQC6ObIM3AAA5AAA9AABAABSTOS4APC4AQC4AQS6ObIM5AAA8AABAAABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4APC4AQC4AQy6ObIM5AAA8AABAAABDABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4APi4AQC4ARS6ObIM5AAA+AABAAABFABSTNy4AOi4APi4AQS6ObIM3AAA6AAA+AABBABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4APC4AQC4AQS6ObIM5AAA8AABAAABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4APC4AQC4AQy6ObIM5AAA8AABAAABDABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTNy4AOS4APi4AQC6ObIM3AAA5AAA+AABAABSTNy4AOS4APS4AQC6ObIM3AAA5AAA9AABAABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4APi4AQC4ARS6ObIM5AAA+AABAAABFABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTOS4AOi4APi4AQS6ObIM5AAA6AAA+AABBABSTNy4AOS4APi4AQC6ObIM3AAA5AAA+AABAABSTNy4APC4APi4AQC6ObIM3AAA8AAA+AABAABT/LwBNVHJrAAAFHwD/AwRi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mSoUPIkqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSQsACoePIkkAAAqAIE0mSoUPIkqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSQsACoePIkkAAAqAIE0mSoUPIkqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSQsACoePIkkAAAqAIE0mSoUPIkqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSQsACoePIkkAAAqAIE0mSoUPIkqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSQsACoePIkkAAAqAIE0mSoUPIkqADyZRiI8iUYAPJkqHjyJKgA8mUYiPIlGADyZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAPJlGIjyJRgA8mSoePIkqADyZRiI8iUYAPJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkkLAAqHjyJJAAAKgCBNJklKgAqFDyJJQAAKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkkLAAqHjyJJAAAKgCBNJklKgAqFDyJJQAAKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkkLAAqHjyJJAAAKgCBNJklKgAqFDyJJQAAKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkkLAAqHjyJJAAAKgCBNJklKgAqFDyJJQAAKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkkLAAqHjyJJAAAKgCBNJklKgAqFDyJJQAAKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkkLAAqHjyJJAAAKgCBNJklKgAqFDyJJQAAKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkkLAAqHjyJJAAAKgCBNJklKgAqFDyJJQAAKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkkLAAqHjyJJAAAKgCBNJklKgAqFDyJJQAAKgA8mUYiPIlGADyZKh48iSoAPJlGIjyJRgA8mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSQsACoePIkkAAAqAIE0mSUqACoUPIklAAAqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSQsACoePIkkAAAqAIE0mSUqACoUPIklAAAqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSQsACoePIkkAAAqAIE0mSUqACoUPIklAAAqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSQsACoePIkkAAAqAIE0mSUqACoUPIklAAAqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSQsACoePIkkAAAqAIE0mSUqACoUPIklAAAqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSQsACoePIkkAAAqAIE0mSUqACoUPIklAAAqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSQsACoePIkkAAAqAIE0mSUqACoUPIklAAAqAIE0mSoePIkqAIE0mSQ+ACoUPIkkAAAqAIE0mSoePIkqAIE0mSUkACoUPIklAAAqAIE0mSoePIkqAIE0mSoUPIkqAIE0mSQsACoePIkkAAAqAIE0mSUqACoUPIklAAAqADyZRiI8iUYAPJkqHjyJKgA8mUYiPIlGADyZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJD4AKhQ8iSQAACoAgTSZKh48iSoAgTSZKhQ8iSoAgTSZKh48iSoAgTSZJSQAKhQ8iSUAACoAgTSZJCwAKh48iSQAACoAgTSZKhQ8iSoAPJlGIjyJRgA8mSoePIkqADyZRiI8iUYAPJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkkLAAqHjyJJAAAKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkkLAAqHjyJJAAAKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkkLAAqHjyJJAAAKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkkLAAqHjyJJAAAKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkkLAAqHjyJJAAAKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkkLAAqHjyJJAAAKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkkLAAqHjyJJAAAKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJkkPgAqFDyJJAAAKgCBNJkqHjyJKgCBNJkqFDyJKgCBNJkqHjyJKgCBNJklJAAqFDyJJQAAKgCBNJkkLAAqHjyJJAAAKgCBNJkqFDyJKgA8mUYiPIlGADyZKh48iSoAPJlGIjyJRgA8mSQoPIkkAIMkmUYWPIlGAIcEmUYWPIlGAIcEmUYWPIlGAIcEmUYWPIlGAIMkmSQoPIkkAIMkmUYWPIlGAIcEmUYWPIlGAIcEmUYWPIlGAIcEmUYWPIlGAIMkmSQoPIkkAIMkmUYWPIlGAIcEmUYWPIlGAIcEmUYWPIlGAIcEmUYWPIlGAIMkmSQoPIkkAIMkmUYWPIlGAIcEmUYWPIlGAIcEmUYWPIlGAIcEmUYWPIlGAIMk/y8A</script>
+<script id="core">'use strict';
+const __modules = {};
+const __cache = {};
+function __require(id) {
+  if (!__cache[id]) {
+    __cache[id] = {};
+    __modules[id](__cache[id]);
+  }
+  return __cache[id];
+}
+__modules['core/worker.mjs'] = (__exports) => {
+const { generateBoard } = __require('core/generator.mjs');
+
+/** Obsluha zpráv uvnitř Web Workeru. */
+function serveWorker(scope) {
+  scope.onmessage = (event) => {
+    const { id, levelId, seed, first } = event.data;
+    scope.postMessage({ id, result: generateBoard(levelId, seed, first, { now: () => performance.now() }) });
+  };
+}
+
+Object.assign(__exports, { serveWorker });
+};
+__modules['core/generator.mjs'] = (__exports) => {
+const { GEO } = __require('core/hex.mjs');
+const { createRng } = __require('core/rng.mjs');
+const { makeBoard, placeMines } = __require('core/board.mjs');
+const { analyzeBoard } = __require('core/solver.mjs');
+const { levelById, passesFilter, hardness } = __require('core/levels.mjs');
+
+const TIME_LIMIT_MS = 3000;
+
+/** Deska je plně určená čtveřicí úroveň, seed, první klik a pořadí pokusu. */
+function boardForAttempt(level, seed, first, attempt) {
+  const rng = createRng(`${level.id}|${seed}|${first}|${attempt}`);
+  return makeBoard(GEO, placeMines(GEO, level.mines, first, rng));
+}
+
+/** Hledání po jednotlivých pokusech, aby šlo dělit na dávky. */
+class BoardSearch {
+  constructor(levelId, seed, first) {
+    this.level = levelById(levelId);
+    this.seed = seed;
+    this.first = first;
+    this.attempt = 0;
+    this.fallback = null;
+  }
+
+  /** Jeden pokus; vrátí desku splňující filtr, nebo null. */
+  tryNext() {
+    const attempt = this.attempt++;
+    const board = boardForAttempt(this.level, this.seed, this.first, attempt);
+    const analysis = analyzeBoard(GEO, board, this.first, { maxTier: this.level.maxTier });
+    if (analysis.status !== 'solved') return null;
+    const found = { levelId: this.level.id, seed: this.seed, first: this.first, attempt, board, analysis, exact: true };
+    if (passesFilter(this.level, analysis)) return found;
+    if (!this.fallback || hardness(analysis) > hardness(this.fallback.analysis)) {
+      this.fallback = { ...found, exact: false };
+    }
+    return null;
+  }
+}
+
+/**
+ * Bez hodin běží, dokud nenajde desku splňující filtr.
+ * S hodinami vrátí po limitu nejtěžší dosud nalezenou řešitelnou desku.
+ */
+function generateBoard(levelId, seed, first, { now = null, limit = TIME_LIMIT_MS } = {}) {
+  const search = new BoardSearch(levelId, seed, first);
+  const start = now ? now() : 0;
+  for (;;) {
+    const found = search.tryNext();
+    if (found) return found;
+    if (now && search.fallback && now() - start > limit) return search.fallback;
+  }
+}
+
+/** Obnoví desku z odkazu; null, když odkaz neodpovídá desce bez hádání. */
+function restoreBoard({ levelId, seed, first, attempt }) {
+  const level = levelById(levelId);
+  const board = boardForAttempt(level, seed, first, attempt);
+  const analysis = analyzeBoard(GEO, board, first, { maxTier: level.maxTier });
+  if (analysis.status !== 'solved') return null;
+  return { levelId, seed, first, attempt, board, analysis, exact: passesFilter(level, analysis) };
+}
+
+function encodeHash({ levelId, seed, first, attempt }) {
+  const { q, r } = GEO.cells[first];
+  return `#u=${levelId}&s=${seed}&p=${q},${r}&k=${attempt}`;
+}
+
+function decodeHash(hash) {
+  const m = /^#u=([1-5])&s=([a-z0-9]{1,16})&p=(-?\d),(-?\d)&k=(\d{1,6})$/.exec(hash || '');
+  if (!m) return null;
+  const first = GEO.index(Number(m[3]), Number(m[4]));
+  if (first < 0) return null;
+  return { levelId: Number(m[1]), seed: m[2], first, attempt: Number(m[5]) };
+}
+
+Object.assign(__exports, { TIME_LIMIT_MS, boardForAttempt, BoardSearch, generateBoard, restoreBoard, encodeHash, decodeHash });
+};
+__modules['core/hex.mjs'] = (__exports) => {
+// Axiální souřadnice, vzdálenosti a vrstvy šestiúhelníkové desky.
+
+/** Příspěvek jedné miny k signálu podle vzdálenosti 0, 1, 2, 3. */
+const CONTRIBUTION = [3, 3, 2, 1];
+const REACH = 3;
+const BOARD_RADIUS = 5;
+
+const DIRECTIONS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+
+function contribution(d) {
+  return d <= REACH ? CONTRIBUTION[d] : 0;
+}
+
+function distance(a, b) {
+  const dq = a.q - b.q;
+  const dr = a.r - b.r;
+  return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2;
+}
+
+/** Předpočítaná geometrie; políčka se všude jinde označují indexem. */
+function createGeometry(radius) {
+  const cells = [];
+  const lookup = new Map();
+  for (let q = -radius; q <= radius; q++) {
+    for (let r = Math.max(-radius, -q - radius); r <= Math.min(radius, -q + radius); r++) {
+      lookup.set(q + ',' + r, cells.length);
+      cells.push({ q, r });
+    }
+  }
+  const n = cells.length;
+  const dist = new Uint8Array(n * n);
+  const coef = new Uint8Array(n * n);
+  const neighbors = [];
+  const within = [];
+  for (let a = 0; a < n; a++) {
+    neighbors.push([]);
+    within.push([]);
+    for (let b = 0; b < n; b++) {
+      const d = distance(cells[a], cells[b]);
+      dist[a * n + b] = d;
+      coef[a * n + b] = contribution(d);
+      if (d === 1) neighbors[a].push(b);
+      if (d <= REACH) within[a].push(b);
+    }
+  }
+  return {
+    radius,
+    n,
+    cells,
+    dist,
+    coef,
+    neighbors,
+    /** Políčka do vzdálenosti 3 včetně políčka samotného. */
+    within,
+    index(q, r) {
+      const i = lookup.get(q + ',' + r);
+      return i === undefined ? -1 : i;
+    },
+    distanceOf(a, b) {
+      return dist[a * n + b];
+    },
+  };
+}
+
+const GEO = createGeometry(BOARD_RADIUS);
+
+Object.assign(__exports, { CONTRIBUTION, REACH, BOARD_RADIUS, DIRECTIONS, contribution, distance, createGeometry, GEO });
+};
+__modules['core/rng.mjs'] = (__exports) => {
+// Deterministický generátor náhodných čísel (sfc32) se seedem z textu.
+
+function hashText(text) {
+  let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+  for (let i = 0; i < text.length; i++) {
+    const k = text.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+  }
+  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+  return [(h1 ^ h2 ^ h3 ^ h4) >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
+}
+
+function createRng(seed) {
+  let [a, b, c, d] = hashText(String(seed));
+  function next() {
+    const t = (((a + b) | 0) + d) | 0;
+    d = (d + 1) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    c = (c + t) | 0;
+    return (t >>> 0) / 4294967296;
+  }
+  for (let i = 0; i < 12; i++) next();
+  return {
+    next,
+    int(max) {
+      return Math.floor(next() * max);
+    },
+    pick(list) {
+      return list[Math.floor(next() * list.length)];
+    },
+  };
+}
+
+const ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
+
+/** Nový seed; jediné místo herní logiky, které smí použít Math.random. */
+function randomSeed() {
+  let s = '';
+  for (let i = 0; i < 8; i++) s += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+  return s;
+}
+
+Object.assign(__exports, { createRng, randomSeed });
+};
+__modules['core/board.mjs'] = (__exports) => {
+const { REACH } = __require('core/hex.mjs');
+
+/** Signál všech políček pro zadané miny (pole indexů). */
+function computeSignals(geo, mines) {
+  const signal = new Int16Array(geo.n);
+  for (const m of mines) {
+    for (const c of geo.within[m]) signal[c] += geo.coef[c * geo.n + m];
+  }
+  return signal;
+}
+
+function makeBoard(geo, mines) {
+  const isMine = new Uint8Array(geo.n);
+  for (const m of mines) isMine[m] = 1;
+  return { mines: [...mines].sort((a, b) => a - b), isMine, signal: computeSignals(geo, mines) };
+}
+
+/** Náhodné rozmístění; miny jen ve vzdálenosti 4 a více od prvního kliku. */
+function placeMines(geo, count, first, rng) {
+  const pool = [];
+  for (let i = 0; i < geo.n; i++) if (geo.dist[first * geo.n + i] > REACH) pool.push(i);
+  if (pool.length < count) throw new Error('Na desku se nevejde tolik min.');
+  for (let k = 0; k < count; k++) {
+    const j = k + rng.int(pool.length - k);
+    const t = pool[k];
+    pool[k] = pool[j];
+    pool[j] = t;
+  }
+  return pool.slice(0, count);
+}
+
+/** Souvislá oblast nul kolem políčka start (jen nuly, bez okraje). */
+function zeroRegion(geo, signal, start) {
+  if (signal[start] !== 0) return [];
+  const seen = new Uint8Array(geo.n);
+  const region = [start];
+  seen[start] = 1;
+  for (let k = 0; k < region.length; k++) {
+    for (const j of geo.neighbors[region[k]]) {
+      if (!seen[j] && signal[j] === 0) {
+        seen[j] = 1;
+        region.push(j);
+      }
+    }
+  }
+  return region;
+}
+
+Object.assign(__exports, { computeSignals, makeBoard, placeMines, zeroRegion });
+};
+__modules['core/solver.mjs'] = (__exports) => {
+const { zeroRegion } = __require('core/board.mjs');
+
+// Řešič pracuje výhradně s odkrytými signály a celkovým počtem min.
+// Skutečné miny ani hráčovy vlajky nikdy nedostane.
+
+const pairCache = new WeakMap();
+
+/** Dvojice políček do vzdálenosti 2 a koeficienty rozdílu jejich rovnic. */
+function equationPairs(geo) {
+  let pairs = pairCache.get(geo);
+  if (pairs) return pairs;
+  pairs = [];
+  const { n } = geo;
+  for (let a = 0; a < n; a++) {
+    for (let b = a + 1; b < n; b++) {
+      if (geo.dist[a * n + b] > 2) continue;
+      const vars = [];
+      const diff = [];
+      for (let i = 0; i < n; i++) {
+        const k = geo.coef[a * n + i] - geo.coef[b * n + i];
+        if (k !== 0) {
+          vars.push(i);
+          diff.push(k);
+        }
+      }
+      pairs.push({ a, b, vars, diff });
+    }
+  }
+  pairCache.set(geo, pairs);
+  return pairs;
+}
+
+class Solver {
+  constructor(geo, mineCount, { nodeLimit = 3000, useTotal = true } = {}) {
+    this.geo = geo;
+    this.mineCount = mineCount;
+    this.nodeLimit = nodeLimit;
+    this.useTotal = useTotal;
+    this.val = new Int8Array(geo.n).fill(-1); // -1 neznámé, 0 bezpečné, 1 mina
+    this.sig = new Int16Array(geo.n).fill(-1);
+    this.rem = new Int16Array(geo.n); // kolik signálu zbývá vysvětlit
+    this.sum = new Int16Array(geo.n); // kolik by dala všechna neznámá políčka
+    this.eqs = [];
+    this.totalRem = mineCount;
+    this.unknown = geo.n;
+    this.trail = [];
+    this.queue = [];
+    this.queued = new Uint8Array(geo.n);
+    this.totalDirty = true;
+    this.nodes = 0;
+    this.limitHit = false;
+  }
+
+  reveal(c, signal) {
+    if (this.sig[c] >= 0) return;
+    if (this.val[c] === 1) throw new Error('Odkryté políčko nemůže být mina.');
+    if (this.val[c] === -1) this.assign(c, 0);
+    let rem = signal;
+    let sum = 0;
+    for (const i of this.geo.within[c]) {
+      const k = this.geo.coef[c * this.geo.n + i];
+      if (this.val[i] === 1) rem -= k;
+      else if (this.val[i] === -1) sum += k;
+    }
+    this.sig[c] = signal;
+    this.rem[c] = rem;
+    this.sum[c] = sum;
+    this.eqs.push(c);
+    this.enqueue(c);
+  }
+
+  enqueue(c) {
+    if (!this.queued[c]) {
+      this.queued[c] = 1;
+      this.queue.push(c);
+    }
+  }
+
+  assign(i, v) {
+    const { n, coef, within } = this.geo;
+    this.val[i] = v;
+    this.trail.push(i);
+    this.unknown--;
+    this.totalRem -= v;
+    this.totalDirty = true;
+    const near = within[i];
+    for (let k = 0; k < near.length; k++) {
+      const c = near[k];
+      if (this.sig[c] < 0) continue;
+      const a = coef[c * n + i];
+      this.sum[c] -= a;
+      if (v) this.rem[c] -= a;
+      this.enqueue(c);
+    }
+  }
+
+  undo(mark) {
+    const { n, coef, within } = this.geo;
+    while (this.trail.length > mark) {
+      const i = this.trail.pop();
+      const v = this.val[i];
+      this.val[i] = -1;
+      this.unknown++;
+      this.totalRem += v;
+      const near = within[i];
+      for (let k = 0; k < near.length; k++) {
+        const c = near[k];
+        if (this.sig[c] < 0) continue;
+        const a = coef[c * n + i];
+        this.sum[c] += a;
+        if (v) this.rem[c] += a;
+      }
+    }
+    this.clearQueue();
+  }
+
+  clearQueue() {
+    for (const c of this.queue) this.queued[c] = 0;
+    this.queue.length = 0;
+    this.totalDirty = false;
+  }
+
+  /** T1: meze jedné rovnice až do ustálení. Vrací false při sporu. */
+  propagate() {
+    const { n, coef, within } = this.geo;
+    for (;;) {
+      while (this.queue.length) {
+        const c = this.queue.pop();
+        this.queued[c] = 0;
+        let rem = this.rem[c];
+        let sum = this.sum[c];
+        if (rem < 0 || sum < rem) return false;
+        if (sum === 0 || (rem >= 3 && sum - rem >= 3)) continue;
+        const near = within[c];
+        for (let k = 0; k < near.length; k++) {
+          const i = near[k];
+          if (this.val[i] !== -1) continue;
+          const a = coef[c * n + i];
+          if (a > rem) this.assign(i, 0);
+          else if (sum - a < rem) this.assign(i, 1);
+          else continue;
+          rem = this.rem[c];
+          sum = this.sum[c];
+          if (rem < 0 || sum < rem) return false;
+        }
+      }
+      if (!this.totalDirty || !this.useTotal) return true;
+      this.totalDirty = false;
+      if (this.totalRem < 0 || this.totalRem > this.unknown) return false;
+      if (this.unknown > 0 && (this.totalRem === 0 || this.totalRem === this.unknown)) {
+        const v = this.totalRem === 0 ? 0 : 1;
+        for (let i = 0; i < n; i++) if (this.val[i] === -1) this.assign(i, v);
+      }
+    }
+  }
+
+  settle() {
+    if (!this.propagate()) throw new Error('Odkryté hodnoty si odporují.');
+  }
+
+  isConstrained(i) {
+    for (const c of this.geo.within[i]) if (this.sig[c] >= 0) return true;
+    return false;
+  }
+
+  roundT1() {
+    const before = this.trail.length;
+    this.settle();
+    return this.trail.length > before;
+  }
+
+  /** Závěr z rozdílu dvou rovnic pro jedno políčko: 0, 1, nebo -1. */
+  static differenceVerdict(k, min, max, r) {
+    if (k > 0) {
+      if (min + k > r) return 0;
+      if (max - k < r) return 1;
+    } else {
+      if (max + k < r) return 0;
+      if (min - k > r) return 1;
+    }
+    return -1;
+  }
+
+  pairBounds(pair) {
+    let min = 0;
+    let max = 0;
+    for (let k = 0; k < pair.vars.length; k++) {
+      if (this.val[pair.vars[k]] !== -1) continue;
+      if (pair.diff[k] < 0) min += pair.diff[k];
+      else max += pair.diff[k];
+    }
+    return { min, max, r: this.rem[pair.a] - this.rem[pair.b] };
+  }
+
+  pairUsable(pair) {
+    return this.sig[pair.a] >= 0 && this.sig[pair.b] >= 0 && this.sum[pair.a] > 0 && this.sum[pair.b] > 0;
+  }
+
+  roundT2() {
+    const before = this.trail.length;
+    for (const pair of equationPairs(this.geo)) {
+      if (!this.pairUsable(pair)) continue;
+      let { min, max, r } = this.pairBounds(pair);
+      if (r - min >= 3 && max - r >= 3) continue;
+      for (let k = 0; k < pair.vars.length; k++) {
+        const i = pair.vars[k];
+        if (this.val[i] !== -1) continue;
+        const v = Solver.differenceVerdict(pair.diff[k], min, max, r);
+        if (v === -1) continue;
+        this.assign(i, v);
+        ({ min, max, r } = this.pairBounds(pair));
+      }
+    }
+    return this.trail.length > before;
+  }
+
+  /** Vyzkouší předpoklad jen pomocí T1; true = vede ke sporu. */
+  assumptionFails(i, v) {
+    const mark = this.trail.length;
+    this.assign(i, v);
+    const ok = this.propagate();
+    this.undo(mark);
+    return !ok;
+  }
+
+  roundT3() {
+    const before = this.trail.length;
+    let freeTested = false;
+    for (let i = 0; i < this.geo.n; i++) {
+      if (this.val[i] !== -1) continue;
+      // Políčka bez rovnice jsou zaměnitelná, stačí vyzkoušet jedno.
+      if (!this.isConstrained(i)) {
+        if (freeTested) continue;
+        freeTested = true;
+      }
+      for (let v = 0; v <= 1; v++) {
+        if (!this.assumptionFails(i, v)) continue;
+        this.assign(i, 1 - v);
+        this.settle();
+        freeTested = false;
+        break;
+      }
+    }
+    return this.trail.length > before;
+  }
+
+  /** Najde nerozhodnuté políčko v nejtěsnější rovnici. */
+  pickBranch() {
+    const { n, coef, within } = this.geo;
+    let best = -1;
+    let bestSum = 1e9;
+    for (let k = 0; k < this.eqs.length; k++) {
+      const c = this.eqs[k];
+      if (this.sum[c] > 0 && this.sum[c] < bestSum) {
+        bestSum = this.sum[c];
+        best = c;
+      }
+    }
+    if (best < 0) return -1;
+    let cell = -1;
+    let top = 0;
+    for (const i of within[best]) {
+      if (this.val[i] === -1 && coef[best * n + i] > top) {
+        top = coef[best * n + i];
+        cell = i;
+      }
+    }
+    this.branchValue = this.rem[best] * 2 >= this.sum[best] ? 1 : 0;
+    return cell;
+  }
+
+  /** Úplné prohledávání. 1 = řešení existuje, 0 = neexistuje, -1 = limit. */
+  search(onSolution) {
+    if (++this.nodes > this.nodeLimit) return -1;
+    if (!this.propagate()) return 0;
+    const i = this.pickBranch();
+    if (i < 0) {
+      if (onSolution) onSolution();
+      return 1;
+    }
+    const firstValue = this.branchValue;
+    for (let t = 0; t < 2; t++) {
+      const mark = this.trail.length;
+      this.assign(i, t === 0 ? firstValue : 1 - firstValue);
+      const res = this.search(onSolution);
+      this.undo(mark);
+      if (res !== 0) return res;
+    }
+    return 0;
+  }
+
+  /** Existuje řešení s x_i = v? */
+  query(i, v, onSolution) {
+    const mark = this.trail.length;
+    this.nodes = 0;
+    this.assign(i, v);
+    const res = this.search(onSolution);
+    this.undo(mark);
+    return res;
+  }
+
+  /**
+   * Postupně vydává dvojice (políčko, vyvrácená hodnota) z úplného prohledávání.
+   * Nalezená řešení si pamatuje, takže možné hodnoty netestuje znovu.
+   */
+  *refutations() {
+    const { n } = this.geo;
+    const seen = [new Uint8Array(n), new Uint8Array(n)];
+    const note = () => {
+      for (let i = 0; i < n; i++) {
+        if (this.val[i] !== -1) seen[this.val[i]][i] = 1;
+        else {
+          if (this.totalRem > 0) seen[1][i] = 1;
+          if (this.totalRem < this.unknown) seen[0][i] = 1;
+        }
+      }
+    };
+    for (let i = 0; i < n; i++) {
+      for (let v = 0; v <= 1 && this.val[i] === -1; v++) {
+        if (seen[v][i]) continue;
+        const res = this.query(i, v, note);
+        if (res === -1) {
+          this.limitHit = true;
+        } else if (res === 0) {
+          yield { cell: i, wrong: v };
+        }
+      }
+    }
+  }
+
+  roundT4() {
+    const before = this.trail.length;
+    for (const { cell, wrong } of this.refutations()) {
+      this.assign(cell, 1 - wrong);
+      this.settle();
+    }
+    return this.trail.length > before;
+  }
+
+  /** První závěr T3 nebo T4 bez zápisu do stavu. */
+  firstRefutation(tier) {
+    if (tier === 4) return this.refutations().next().value ?? null;
+    for (let i = 0; i < this.geo.n; i++) {
+      if (this.val[i] !== -1) continue;
+      for (let v = 0; v <= 1; v++) if (this.assumptionFails(i, v)) return { cell: i, wrong: v };
+    }
+    return null;
+  }
+
+  /** Nejnižší úroveň úvahy, která přinese nový závěr; 0 = žádná. */
+  step(maxTier = 4) {
+    if (this.roundT1()) return 1;
+    if (maxTier >= 2 && this.roundT2()) return 2;
+    if (maxTier >= 3 && this.roundT3()) return 3;
+    if (maxTier >= 4 && this.roundT4()) return 4;
+    return 0;
+  }
+
+  copyWith(eqs, useTotal) {
+    const s = new Solver(this.geo, this.mineCount, { nodeLimit: 500, useTotal });
+    for (let i = 0; i < this.geo.n; i++) if (this.val[i] !== -1) s.assign(i, this.val[i]);
+    for (const c of eqs) s.reveal(c, this.sig[c]);
+    return s;
+  }
+
+  /** Vybere co nejmenší sadu rovnic, která závěr ještě dokazuje. */
+  minimalProof(cell, wrong, tier) {
+    const proves = (eqs, useTotal) => {
+      const s = this.copyWith(eqs, useTotal);
+      if (!s.propagate()) return true;
+      if (s.val[cell] !== -1) return s.val[cell] !== wrong;
+      return tier === 3 ? s.assumptionFails(cell, wrong) : s.query(cell, wrong) === 0;
+    };
+    let eqs = this.eqs.filter((c) => this.sum[c] > 0);
+    const { n, dist } = this.geo;
+    eqs.sort((a, b) => dist[b * n + cell] - dist[a * n + cell]);
+    // Omezený počet uzlů drží odezvu nápovědy; co se nestihne dokázat, zůstane v důkazu.
+    const useTotal = !proves(eqs, false);
+    for (const c of [...eqs]) {
+      const fewer = eqs.filter((e) => e !== c);
+      if (proves(fewer, useTotal)) eqs = fewer;
+    }
+    return { eqs, useTotal };
+  }
+
+  /**
+   * Postupně vydává závěry od nejsnazších i s vysvětlením.
+   * Další závěr smí stavět na předchozích vydaných.
+   */
+  *deductions() {
+    const { n, coef, within } = this.geo;
+    this.clearQueue();
+    const conclude = (cell, mine, tier, sources, total, text) => ({ cell, mine: mine === 1, tier, sources, total, text });
+    for (;;) {
+      let found = null;
+      for (const c of this.eqs) {
+        for (const i of within[c]) {
+          if (this.val[i] !== -1) continue;
+          const a = coef[c * n + i];
+          if (a > this.rem[c]) found = conclude(i, 0, 1, [c], false, textSingle(this.sig[c], this.rem[c], a, null));
+          else if (this.sum[c] - a < this.rem[c]) {
+            found = conclude(i, 1, 1, [c], false, textSingle(this.sig[c], this.rem[c], a, this.sum[c] - a));
+          }
+          if (found) break;
+        }
+        if (found) break;
+      }
+      if (!found && this.unknown > 0 && (this.totalRem === 0 || this.totalRem === this.unknown)) {
+        const mine = this.totalRem === 0 ? 0 : 1;
+        found = conclude(this.val.indexOf(-1), mine, 1, [], true, mine
+          ? 'Zbývá právě tolik min, kolik je neznámých políček, proto je tady mina.'
+          : 'Všechny miny na desce už jsou určené, proto je toto políčko bezpečné.');
+      }
+      if (!found) {
+        for (const pair of equationPairs(this.geo)) {
+          if (!this.pairUsable(pair)) continue;
+          const { min, max, r } = this.pairBounds(pair);
+          const k = pair.vars.findIndex((i, j) => this.val[i] === -1
+            && Solver.differenceVerdict(pair.diff[j], min, max, r) !== -1);
+          if (k < 0) continue;
+          const v = Solver.differenceVerdict(pair.diff[k], min, max, r);
+          found = conclude(pair.vars[k], v, 2, [pair.a, pair.b], false,
+            `Porovnej zvýrazněné signály ${this.sig[pair.a]} a ${this.sig[pair.b]}: jejich rozdíl vychází jen tehdy, když ${v ? 'je tady mina' : 'tady mina není'}.`);
+          break;
+        }
+      }
+      for (let tier = 3; tier <= 4 && !found; tier++) {
+        const hit = this.firstRefutation(tier);
+        if (!hit) continue;
+        const v = hit.wrong;
+        const proof = this.minimalProof(hit.cell, v, tier);
+        const start = v ? 'Kdyby tady byla mina' : 'Kdyby tady mina nebyla';
+        const end = v ? 'políčko je tedy bezpečné' : 'mina tu tedy je';
+        const total = proof.useTotal ? ' a celkový počet min' : '';
+        const middle = tier === 3
+          ? `zvýrazněné signály${total} by si odporovaly`
+          : `nešlo by splnit zvýrazněné signály${total}`;
+        found = conclude(hit.cell, 1 - v, tier, proof.eqs, proof.useTotal, `${start}, ${middle}; ${end}.`);
+      }
+      if (!found) return;
+      yield found;
+      this.assign(found.cell, found.mine ? 1 : 0);
+      this.clearQueue();
+    }
+  }
+}
+
+function textSingle(signal, rem, add, others) {
+  if (others !== null) {
+    return `Ze signálu ${signal} zbývá vysvětlit ${rem}, ale ostatní neznámá políčka dají nejvýš ${others}, proto je tady mina.`;
+  }
+  if (signal === 0) return 'Nula znamená, že do vzdálenosti 3 není žádná mina, proto je toto políčko bezpečné.';
+  if (rem === 0) return `Signál ${signal} už celý vysvětlují známé miny, proto je toto políčko bezpečné.`;
+  return `Ze signálu ${signal} zbývá vysvětlit jen ${rem}, ale mina tady by přidala ${add}, proto je políčko bezpečné.`;
+}
+
+/** Řešič naplněný tím, co je na desce vidět (-1 = neodkryto). */
+function solverFromView(geo, mineCount, view, options) {
+  const s = new Solver(geo, mineCount, options);
+  for (let i = 0; i < geo.n; i++) if (view[i] >= 0) s.reveal(i, view[i]);
+  return s;
+}
+
+/**
+ * Dohraje desku od prvního kliku čistou logikou do úrovně maxTier.
+ * readSignal(i) se volá jen pro políčka, která řešič prokázal jako bezpečná;
+ * onStuck (nepovinné) smí v mrtvém bodě vybrat políčko k hádání.
+ */
+function solveByRevealing(geo, mineCount, first, readSignal, { maxTier = 4, nodeLimit = 3000, onStuck = null, onRound = null } = {}) {
+  const s = new Solver(geo, mineCount, { nodeLimit });
+  const steps = [0, 0, 0, 0, 0];
+  const safe = geo.n - mineCount;
+  let guesses = 0;
+  const finish = (status) => ({ status, steps, guesses, opened: s.eqs.length });
+  s.reveal(first, readSignal(first));
+  for (;;) {
+    for (let i = 0; i < geo.n; i++) if (s.val[i] === 0 && s.sig[i] < 0) s.reveal(i, readSignal(i));
+    if (onRound) onRound(s);
+    if (s.eqs.length === safe) return finish('solved');
+    const tier = s.step(maxTier);
+    if (s.limitHit && !onStuck) return finish('limit');
+    if (tier) {
+      steps[tier]++;
+      continue;
+    }
+    if (!onStuck) return finish('stuck');
+    const guess = onStuck(s);
+    guesses++;
+    const signal = readSignal(guess);
+    if (signal === null) return finish('lost');
+    s.reveal(guess, signal);
+  }
+}
+
+/** Rozbor hotové desky pro generátor. */
+function analyzeBoard(geo, board, first, options) {
+  const result = solveByRevealing(geo, board.mines.length, first, (i) => {
+    if (board.isMine[i]) throw new Error('Řešič označil minu za bezpečnou.');
+    return board.signal[i];
+  }, options);
+  result.opening = zeroRegion(geo, board.signal, first).length;
+  return result;
+}
+
+/** Bot Tk: logika do úrovně k, jinak náhodné neznámé políčko. Vrací výhru. */
+function playBot(geo, board, first, maxTier, rng) {
+  const result = solveByRevealing(geo, board.mines.length, first, (i) => (board.isMine[i] ? null : board.signal[i]), {
+    maxTier,
+    onStuck(s) {
+      const options = [];
+      for (let i = 0; i < geo.n; i++) if (s.val[i] === -1) options.push(i);
+      return rng.pick(options);
+    },
+  });
+  return result.status === 'solved';
+}
+
+Object.assign(__exports, { Solver, solverFromView, solveByRevealing, analyzeBoard, playBot });
+};
+__modules['core/levels.mjs'] = (__exports) => {
+// Definice úrovní. Filtr posuzuje rozbor desky z řešiče: steps[k] = počet kroků Tk.
+
+const LEVELS = [
+  { id: 1, name: 'Klidná hladina', mines: 6, maxTier: 1, rule: 'stačí T1', accepts: () => true },
+  { id: 2, name: 'Slabý šum', mines: 10, maxTier: 2, rule: 'nejvýše T2', accepts: () => true },
+  { id: 3, name: 'Ozvěny', mines: 14, maxTier: 2, rule: 'nejvýše T2, alespoň 1 krok T2', accepts: (s) => s[2] >= 1 },
+  {
+    id: 4, name: 'Interference', mines: 20, maxTier: 3,
+    rule: 'nejvýše T3, alespoň 1 krok T3 a celkem 2 kroky T2+T3',
+    accepts: (s) => s[3] >= 1 && s[2] + s[3] >= 2,
+  },
+  { id: 5, name: 'Bouře', mines: 26, maxTier: 4, rule: 'bez hádání, alespoň 1 krok T4', accepts: (s) => s[4] >= 1 },
+];
+
+function levelById(id) {
+  return LEVELS.find((l) => l.id === id) || null;
+}
+
+/** Řešitelnost do maxTier včetně hlídá už sám rozbor (status solved). */
+function passesFilter(level, analysis) {
+  return analysis.status === 'solved' && level.accepts(analysis.steps);
+}
+
+/** Pořadí náročnosti pro náhradní desku po vypršení času. */
+function hardness(analysis) {
+  const s = analysis.steps;
+  return s[4] * 1e6 + s[3] * 1e4 + s[2] * 100 + s[1];
+}
+
+Object.assign(__exports, { LEVELS, levelById, passesFilter, hardness });
+};
+__modules['core/game.mjs'] = (__exports) => {
+const { zeroRegion } = __require('core/board.mjs');
+
+/**
+ * Stav jedné hry. Nezná DOM, zvuk ani čas.
+ * Akce vracejí popis změny, podle kterého vrstva UI hraje animace a zvuky.
+ */
+class Game {
+  constructor(geo, mineCount) {
+    this.geo = geo;
+    this.mineCount = mineCount;
+    this.board = null;
+    this.status = 'ready';
+    this.revealed = new Uint8Array(geo.n);
+    this.flags = new Uint8Array(geo.n);
+    this.revealedCount = 0;
+    this.flagCount = 0;
+    this.exploded = [];
+    this.clicks = 0;
+  }
+
+  /** Vloží vygenerovanou desku a hned provede první klik. */
+  start(board, first) {
+    if (this.status !== 'ready') return this.nothing('ended');
+    this.board = board;
+    this.status = 'playing';
+    return this.reveal(first);
+  }
+
+  get minesLeft() {
+    return this.mineCount - this.flagCount;
+  }
+
+  get progress() {
+    return this.revealedCount / (this.geo.n - this.mineCount);
+  }
+
+  nothing(reason) {
+    return { type: 'none', reason, opened: [], unflagged: [], exploded: [], status: this.status };
+  }
+
+  /** Otevře bezpečná políčka včetně oblastí nul; vrací nově otevřená. */
+  openSafe(targets) {
+    const opened = [];
+    const unflagged = [];
+    const open = (i) => {
+      if (this.revealed[i]) return;
+      if (this.flags[i]) {
+        this.flags[i] = 0;
+        this.flagCount--;
+        unflagged.push(i);
+      }
+      this.revealed[i] = 1;
+      this.revealedCount++;
+      opened.push(i);
+    };
+    for (const t of targets) {
+      if (this.revealed[t]) continue;
+      if (this.board.signal[t] === 0) zeroRegion(this.geo, this.board.signal, t).forEach(open);
+      else open(t);
+    }
+    return { opened, unflagged };
+  }
+
+  finish(type, targets) {
+    const hit = targets.filter((i) => this.board.isMine[i]);
+    const { opened, unflagged } = this.openSafe(targets.filter((i) => !this.board.isMine[i]));
+    if (hit.length) {
+      this.status = 'lost';
+      this.exploded = hit;
+    } else if (this.revealedCount === this.geo.n - this.mineCount) {
+      this.status = 'won';
+    }
+    return { type, opened, unflagged, exploded: hit, status: this.status };
+  }
+
+  reveal(i) {
+    if (this.status !== 'playing') return this.nothing('ended');
+    if (this.flags[i]) return this.nothing('flagged');
+    if (this.revealed[i]) return this.nothing('revealed');
+    this.clicks++;
+    return this.finish(this.board.signal[i] === 0 ? 'flood' : 'reveal', [i]);
+  }
+
+  toggleFlag(i) {
+    if (this.status !== 'playing') return this.nothing('ended');
+    if (this.revealed[i]) return this.nothing('revealed');
+    this.clicks++;
+    this.flags[i] ^= 1;
+    this.flagCount += this.flags[i] ? 1 : -1;
+    return { ...this.nothing(null), type: this.flags[i] ? 'flag' : 'unflag' };
+  }
+
+  /** Součet příspěvků vlajek do vzdálenosti 3. */
+  flagSum(i) {
+    let sum = 0;
+    for (const j of this.geo.within[i]) if (this.flags[j]) sum += this.geo.coef[i * this.geo.n + j];
+    return sum;
+  }
+
+  /** Signál po odečtení vlajek; záporný prozrazuje chybnou vlajku. */
+  residual(i) {
+    return this.board.signal[i] - this.flagSum(i);
+  }
+
+  quickReveal(i) {
+    if (this.status !== 'playing') return this.nothing('ended');
+    if (!this.revealed[i]) return this.nothing('hidden');
+    if (this.residual(i) !== 0) return this.nothing('mismatch');
+    const targets = this.geo.within[i].filter((j) => !this.revealed[j] && !this.flags[j]);
+    if (!targets.length) return this.nothing('empty');
+    this.clicks++;
+    return this.finish('quick', targets);
+  }
+
+  wrongFlags() {
+    const list = [];
+    for (let i = 0; i < this.geo.n; i++) if (this.flags[i] && !this.board.isMine[i]) list.push(i);
+    return list;
+  }
+
+  /** Jen to, co hráč vidí na odkrytých políčkách; jediný vstup pro řešič. */
+  visibleSignals() {
+    const view = new Int16Array(this.geo.n).fill(-1);
+    for (let i = 0; i < this.geo.n; i++) if (this.revealed[i]) view[i] = this.board.signal[i];
+    return view;
+  }
+}
+
+Object.assign(__exports, { Game });
+};
+</script>
+<script>__modules['ui/main.mjs'] = (__exports) => {
+const { GEO, createGeometry } = __require('core/hex.mjs');
+const { randomSeed } = __require('core/rng.mjs');
+const { Game } = __require('core/game.mjs');
+const { LEVELS, levelById } = __require('core/levels.mjs');
+const { solverFromView } = __require('core/solver.mjs');
+const { decodeHash, encodeHash, restoreBoard } = __require('core/generator.mjs');
+const { AudioEngine } = __require('audio/engine.mjs');
+const { BoardView } = __require('ui/view.mjs');
+const { BoardInput } = __require('ui/input.mjs');
+const { BoardService } = __require('ui/generation.mjs');
+const { Particles } = __require('ui/particles.mjs');
+const { Tutorial } = __require('ui/tutorial.mjs');
+const { loadStore, saveStore } = __require('ui/storage.mjs');
+const { signalColor } = __require('ui/colors.mjs');
+const { clicksText, minesText, timeText } = __require('ui/czech.mjs');
+
+const $ = (id) => document.getElementById(id);
+const decodeBase64 = (text) => Uint8Array.from(atob(text.trim()), (c) => c.charCodeAt(0));
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+class App {
+  constructor() {
+    this.store = loadStore();
+    this.theme = this.store.theme ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    this.view = new BoardView($('board'), GEO, this.theme);
+    this.particles = new Particles($('particles'));
+    this.particles.enabled = () => !reducedMotion.matches && this.theme !== 'contrast';
+    this.service = new BoardService($('core').textContent);
+    this.audio = new AudioEngine(decodeBase64($('music').textContent));
+    this.flagMode = false;
+    this.token = 0;
+    this.message = '';
+    this.input = new BoardInput(this.view, {
+      isOpen: (i) => this.game.revealed[i] === 1,
+      flagMode: () => this.flagMode,
+      hover: (i) => this.hover(i),
+      reveal: (i) => this.reveal(i),
+      flag: (i) => this.act(this.game.toggleFlag(i), i),
+      quick: (i) => this.act(this.game.quickReveal(i), i),
+      inspect: (i) => this.inspect(i),
+    });
+    this.tutorial = new Tutorial({
+      dialog: $('dlg-tutorial'),
+      theme: this.theme,
+      onEffect: (name, detail) => this.audio.effect(name, detail),
+      onClose: () => {
+        this.save({ tutorialDone: true });
+        this.focusBoard();
+      },
+    });
+    this.buildLegend();
+    this.buildLevels();
+    this.bindControls();
+    this.applyTheme();
+    this.applySound();
+    this.applyResidual();
+    if (!this.openLink()) this.newGame(this.store.level);
+    setInterval(() => this.showTime(), 200);
+    if (!this.store.tutorialDone) this.tutorial.open();
+  }
+
+  save(changes) {
+    Object.assign(this.store, changes);
+    saveStore(this.store);
+  }
+
+  // ---- průběh hry ----
+
+  prepare(levelId) {
+    this.token++;
+    this.service.cancel();
+    clearTimeout(this.resultTimer);
+    this.level = levelById(levelId);
+    this.game = new Game(GEO, this.level.mines);
+    this.found = null;
+    this.replayed = false;
+    this.busy = false;
+    this.hints = 0;
+    this.lastHint = -1;
+    this.message = '';
+    this.startedAt = null;
+    this.elapsed = 0;
+    this.view.reset();
+    this.particles.clear();
+    this.view.svg.classList.remove('busy');
+    this.audio.setMood('play');
+    this.audio.setProgress(0);
+    this.save({ level: levelId });
+    $('level-number').textContent = levelId;
+    $('level-name').textContent = this.level.name;
+    this.refresh();
+  }
+
+  newGame(levelId) {
+    this.prepare(levelId);
+    this.setHash('');
+    this.say('Vyber první políčko. Vždy je bez signálu a otevře okolní nuly.');
+  }
+
+  setHash(hash) {
+    try {
+      history.replaceState(null, '', hash || location.pathname + location.search);
+    } catch {
+      location.hash = hash;
+    }
+  }
+
+  /** Spustí desku z odkazu; vrací false, když v adrese žádná platná není. */
+  openLink() {
+    const link = decodeHash(location.hash);
+    const found = link && restoreBoard(link);
+    if (!found) return false;
+    this.startFrom(found);
+    return true;
+  }
+
+  startFrom(found) {
+    this.prepare(found.levelId);
+    this.replayed = true;
+    this.begin(found);
+    this.say('Deska z odkazu, první políčko už je odkryté. Čas poběží od tvé první akce.');
+  }
+
+  begin(found) {
+    this.found = found;
+    const result = this.game.start(found.board, found.first);
+    this.setHash(encodeHash(found));
+    if (!this.replayed) this.startClock();
+    this.present(result, found.first);
+  }
+
+  startClock() {
+    if (this.startedAt === null) this.startedAt = performance.now();
+  }
+
+  async reveal(i) {
+    if (this.game.status !== 'ready') {
+      this.act(this.game.reveal(i), i);
+      return;
+    }
+    if (this.busy) return;
+    this.busy = true;
+    const { token } = this;
+    this.view.svg.classList.add('busy');
+    this.say('Ladím desku…');
+    const found = await this.service.generate(this.level.id, randomSeed(), i);
+    if (token !== this.token) return;
+    this.busy = false;
+    this.view.svg.classList.remove('busy');
+    this.message = '';
+    this.begin(found);
+  }
+
+  act(result, i) {
+    if (this.game.status === 'ready') {
+      this.say('Vlajky jdou pokládat až po prvním odkrytí.');
+      return;
+    }
+    if (result.type === 'none') {
+      if (result.reason === 'mismatch') {
+        this.view.shake(i);
+        this.audio.effect('invalid');
+        this.say(`Rychlé odkrytí nejde: signál je ${this.game.board.signal[i]}, vlajky dávají ${this.game.flagSum(i)}.`);
+      }
+      return;
+    }
+    this.startClock();
+    this.present(result, i);
+  }
+
+  /** Ukáže výsledek akce, která už ve stavu hry proběhla. */
+  present(result, i) {
+    const { game, view } = this;
+    const ended = result.status === 'won' || result.status === 'lost';
+    if (ended && this.startedAt !== null) this.elapsed = (performance.now() - this.startedAt) / 1000;
+    this.message = '';
+    this.lastHint = -1;
+    view.showHint(-1, []);
+    this.refresh();
+    view.openWave(result.opened, i);
+    this.audio.setProgress(game.progress);
+    if (result.status === 'lost') this.lost(result, i);
+    else {
+      this.audio.effect(result.type, { signal: game.board.signal[i], count: result.opened.length });
+      if (result.status === 'won') this.won(i);
+      else if (result.type === 'flag') this.particles.burst(this.view.screenPoint(i), { count: 7, speed: 150, colors: [this.cssColor('--flag')], life: 0.45, size: 5 });
+    }
+  }
+
+  cssColor(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  /** Vlna záblesků deskou od zadaného políčka. */
+  wave(origin, stepMs, look) {
+    this.particles.hexWave(this.view.screenPoints(), { ...look, delay: (i) => GEO.distanceOf(origin, i) * stepMs });
+  }
+
+  lost(result, i) {
+    const origin = result.exploded[0] ?? i;
+    const colors = ['--flag', '--lamp', '--lid'].map((c) => this.cssColor(c));
+    this.wave(origin, 45, { life: 0.35, color: colors[1], peak: 0.55 });
+    this.view.explosion(origin);
+    for (const cell of result.exploded) {
+      this.particles.burst(this.view.screenPoint(cell), { count: 60, speed: 900, colors, life: 1.3, size: 10, gravity: 700, lift: 120 });
+    }
+    this.particles.ring(this.view.screenPoint(origin), { radius: 900, life: 0.9, color: colors[1], width: 16 });
+    this.audio.effect('explosion');
+    this.audio.setMood('lost');
+    this.say('Mina vybuchla.');
+    this.scheduleResult(1900);
+  }
+
+  won(i) {
+    this.wave(i, 75, { life: 0.9, color: this.cssColor('--lamp'), peak: 0.7 });
+    this.view.victory(i);
+    this.audio.effect('win');
+    this.audio.setMood('won');
+    const colors = [this.cssColor('--lamp'), this.cssColor('--accent')];
+    for (const m of this.game.board.mines) {
+      this.particles.burst(this.view.screenPoint(m), { count: 5, speed: 170, colors, life: 1.8, size: 5, lift: 90 });
+    }
+    this.newRecord = false;
+    if (this.hints === 0 && !this.replayed) {
+      const old = this.store.records[this.level.id];
+      if (!old || this.elapsed < old.time) {
+        this.newRecord = true;
+        this.save({ records: { ...this.store.records, [this.level.id]: { time: this.elapsed, clicks: this.game.clicks } } });
+      }
+    }
+    this.say('Deska je čistá.');
+    this.scheduleResult(1700);
+  }
+
+  scheduleResult(delay) {
+    clearTimeout(this.resultTimer);
+    this.resultTimer = setTimeout(() => this.showResult(), this.particles.enabled() ? delay : 500);
+  }
+
+  showResult() {
+    if (document.querySelector('dialog[open]')) return;
+    const won = this.game.status === 'won';
+    $('result-title').textContent = won ? 'Vyhráno' : 'Mina vybuchla';
+    const safe = GEO.n - this.level.mines;
+    let text = won
+      ? `Všechny miny na úrovni ${this.level.name} jsou bezpečně nalezené.`
+      : `Odkryto ${this.game.revealedCount} z ${safe} bezpečných políček. Deska šla dohrát bez hádání.`;
+    if (won && this.newRecord) text += ' Je to tvůj nový rekord.';
+    else if (won && this.hints) text += ' Hra s nápovědou se do rekordů nepočítá.';
+    else if (won && this.replayed) text += ' Opakovaná deska se do rekordů nepočítá.';
+    $('result-text').textContent = text;
+    const record = this.store.records[this.level.id];
+    const stats = [['Čas', timeText(this.elapsed)], ['Kliky', String(this.game.clicks)], ['Nápovědy', String(this.hints)], ['Rekord', record ? timeText(record.time) : 'zatím není']];
+    $('result-stats').replaceChildren(...stats.map(([name, value]) => {
+      const box = document.createElement('div');
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = name;
+      dd.textContent = value;
+      box.append(dt, dd);
+      return box;
+    }));
+    $('btn-share').firstElementChild.textContent = 'Kopírovat odkaz';
+    $('dlg-result').showModal();
+  }
+
+  // ---- pomůcky ----
+
+  hint() {
+    if (this.game.status !== 'playing') {
+      this.say(this.game.status === 'ready' ? 'První políčko je bezpečné kdekoli.' : 'Hra už skončila, začni novou.');
+      return;
+    }
+    let found = null;
+    const solver = solverFromView(GEO, this.level.mines, this.game.visibleSignals());
+    for (const d of solver.deductions()) {
+      // Správně označená mina už hráči nic neřekne.
+      if (d.mine && this.game.flags[d.cell]) continue;
+      found = d;
+      break;
+    }
+    if (!found) {
+      this.say('Teď se nepodařilo najít jistý závěr.');
+      return;
+    }
+    if (this.lastHint !== found.cell) this.hints++;
+    this.lastHint = found.cell;
+    this.view.focus(-1);
+    this.view.showHint(found.cell, found.sources);
+    this.audio.effect('hint');
+    const wrongFlag = !found.mine && this.game.flags[found.cell] ? ' Vlajka na něm je chybná.' : '';
+    this.say(found.text + wrongFlag);
+  }
+
+  inspect(i) {
+    this.view.focus(i, true);
+    this.audio.effect('ping');
+    this.message = '';
+    this.showReadout(i);
+  }
+
+  hover(i) {
+    if (i === this.hovered) return;
+    this.hovered = i;
+    this.view.focus(i, i >= 0 && this.theme !== 'contrast' && !reducedMotion.matches);
+    this.showReadout(i);
+  }
+
+  describe(i) {
+    if (i < 0) return '';
+    if (!this.game.revealed[i]) return this.game.flags[i] ? 'Políčko s vlajkou.' : 'Zakryté políčko.';
+    const signal = this.game.board.signal[i];
+    const flags = this.game.flagSum(i);
+    if (!flags) return signal === 0 ? 'Bez signálu: do vzdálenosti 3 není žádná mina.' : `Signál ${signal}.`;
+    const rest = signal - flags;
+    return `Signál ${signal}, vlajky dávají ${flags}, ${rest < 0 ? `to je o ${-rest} víc. Některá vlajka je chybná.` : `zbývá ${rest}.`}`;
+  }
+
+  /** Zpráva hry má přednost před popisem políčka pod kurzorem. */
+  showReadout(i) {
+    const open = i >= 0 && this.game.revealed[i] === 1;
+    const text = this.message || (open ? this.describe(i) : this.defaultText());
+    if ($('readout').textContent !== text) $('readout').textContent = text;
+    if (this.input.cursorVisible) $('announcer').textContent = this.describe(i);
+  }
+
+  defaultText() {
+    if (this.game.status !== 'playing') return '';
+    const left = this.game.minesLeft;
+    if (left < 0) return `Vlajek je o ${-left} víc než min.`;
+    return left === 0 ? 'Všechny vlajky jsou položené.' : `Neoznačené miny: ${left}.`;
+  }
+
+  say(text) {
+    this.message = text;
+    $('readout').textContent = text;
+    $('announcer').textContent = text;
+  }
+
+  // ---- panel a nastavení ----
+
+  refresh() {
+    this.view.render(this.game, { residual: this.store.residual });
+    $('mines').textContent = String(this.game.minesLeft).replace('-', '−');
+    this.showTime();
+    this.showReadout(this.hovered ?? -1);
+  }
+
+  showTime() {
+    let seconds = this.elapsed;
+    if (this.game.status === 'playing' && this.startedAt !== null) {
+      seconds = (performance.now() - this.startedAt) / 1000;
+      // Elektronický papír by se každou sekundu zbytečně překresloval.
+      if (this.theme === 'contrast') seconds = Math.floor(seconds / 10) * 10;
+    }
+    const text = timeText(seconds);
+    if ($('time').textContent !== text) $('time').textContent = text;
+  }
+
+  applyTheme() {
+    document.documentElement.dataset.theme = this.theme;
+    this.view.theme = this.theme;
+    this.tutorial.setTheme(this.theme);
+    this.legend.theme = this.theme;
+    this.legend.render(this.legendGame);
+    for (const el of document.querySelectorAll('input[name=theme]')) el.checked = el.value === this.theme;
+    $('legend-scale').replaceChildren(...[1, 5, 10, 20, 30, 40].map((v) => {
+      const span = document.createElement('span');
+      span.textContent = v;
+      span.style.color = signalColor(v, this.theme);
+      return span;
+    }));
+    if (this.game) this.refresh();
+  }
+
+  applySound() {
+    const { music, effects, muted } = this.store;
+    this.audio.setVolume({ music: music / 100, effects: effects / 100, muted });
+    $('vol-music').value = music;
+    $('vol-effects').value = effects;
+    $('set-muted').checked = muted;
+    $('btn-sound').querySelector('use').setAttribute('href', muted ? '#i-mute' : '#i-sound');
+    $('btn-sound').setAttribute('aria-pressed', String(!muted));
+  }
+
+  applyResidual() {
+    $('btn-residual').setAttribute('aria-pressed', String(this.store.residual));
+    $('set-residual').checked = this.store.residual;
+    if (this.game) this.refresh();
+  }
+
+  toggleResidual() {
+    this.save({ residual: !this.store.residual });
+    this.applyResidual();
+  }
+
+  toggleSound() {
+    this.save({ muted: !this.store.muted });
+    this.applySound();
+  }
+
+  toggleMode() {
+    this.flagMode = !this.flagMode;
+    $('btn-mode').setAttribute('aria-pressed', String(this.flagMode));
+    $('mode-text').textContent = this.flagMode ? 'Dávám vlajky' : 'Odkrývám';
+    $('btn-mode').querySelector('use').setAttribute('href', this.flagMode ? '#i-flag' : '#i-open');
+  }
+
+  buildLegend() {
+    const geo = createGeometry(3);
+    this.legend = new BoardView($('legend-rings'), geo, this.theme);
+    $('legend-rings').removeAttribute('tabindex');
+    const center = geo.index(0, 0);
+    this.legendGame = new Game(geo, 1);
+    const signal = Int16Array.from(geo.cells, (_, i) => geo.coef[center * geo.n + i]);
+    this.legendGame.board = { mines: [center], isMine: Uint8Array.from(geo.cells, (_, i) => (i === center ? 1 : 0)), signal };
+    this.legendGame.status = 'lost';
+    this.legendGame.revealed.fill(1);
+    this.legendGame.revealed[center] = 0;
+  }
+
+  buildLevels() {
+    this.levelRecords = {};
+    $('level-list').replaceChildren(...LEVELS.map((level) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'level-row';
+      const part = (cls, text) => {
+        const el = document.createElement('span');
+        el.className = cls;
+        el.textContent = text;
+        button.append(el);
+        return el;
+      };
+      part('level-number', level.id);
+      part('level-title', level.name);
+      part('level-mines', minesText(level.mines)).insertAdjacentHTML('afterbegin', '<svg aria-hidden="true"><use href="#i-mine"/></svg>');
+      this.levelRecords[level.id] = part('level-record', '');
+      button.addEventListener('click', () => {
+        $('dlg-level').close();
+        this.newGame(level.id);
+      });
+      return button;
+    }));
+  }
+
+  openLevels() {
+    LEVELS.forEach(({ id }, k) => {
+      const r = this.store.records[id];
+      this.levelRecords[id].textContent = r ? `rekord ${timeText(r.time)}, ${clicksText(r.clicks)}` : 'zatím bez rekordu';
+      $('level-list').children[k].setAttribute('aria-current', String(id === this.level.id));
+    });
+    $('dlg-level').showModal();
+  }
+
+  focusBoard() {
+    this.view.svg.focus({ preventScroll: true });
+  }
+
+  async share() {
+    const label = $('btn-share').firstElementChild;
+    try {
+      await navigator.clipboard.writeText(location.href);
+      label.textContent = 'Zkopírováno';
+    } catch {
+      label.textContent = 'Zkopíruj adresu z prohlížeče';
+    }
+  }
+
+  bindControls() {
+    const click = (id, action) => $(id).addEventListener('click', (e) => {
+      this.audio.effect('button');
+      action();
+      // Po kliknutí myší vrátíme klávesy desce, aby Enter nemačkal tlačítko.
+      if (e.detail > 0 && !document.querySelector('dialog[open]')) this.focusBoard();
+    });
+    click('btn-level', () => this.openLevels());
+    click('btn-new', () => this.newGame(this.level.id));
+    click('btn-sound', () => this.toggleSound());
+    click('btn-settings', () => $('dlg-settings').showModal());
+    click('btn-mode', () => this.toggleMode());
+    click('btn-hint', () => this.hint());
+    click('btn-residual', () => this.toggleResidual());
+    click('btn-tutorial', () => {
+      $('dlg-settings').close();
+      this.tutorial.open();
+    });
+    click('btn-again', () => {
+      $('dlg-result').close();
+      this.newGame(this.level.id);
+    });
+    click('btn-replay', () => {
+      $('dlg-result').close();
+      this.startFrom(this.found);
+    });
+    click('btn-share', () => this.share());
+    for (const dialog of document.querySelectorAll('dialog')) {
+      dialog.addEventListener('click', (e) => {
+        if (e.target.closest('[data-close]') || (e.target === dialog && dialog.id !== 'dlg-tutorial')) dialog.close();
+      });
+      dialog.addEventListener('close', () => this.focusBoard());
+    }
+    for (const el of document.querySelectorAll('input[name=theme]')) {
+      el.addEventListener('change', () => {
+        this.theme = el.value;
+        this.save({ theme: el.value });
+        this.applyTheme();
+      });
+    }
+    const volume = (id, key) => $(id).addEventListener('input', () => {
+      this.save({ [key]: Number($(id).value) });
+      this.applySound();
+    });
+    volume('vol-music', 'music');
+    volume('vol-effects', 'effects');
+    $('vol-effects').addEventListener('change', () => this.audio.effect('reveal', { signal: 4 }));
+    $('set-muted').addEventListener('change', () => this.toggleSound());
+    $('set-residual').addEventListener('change', () => this.toggleResidual());
+
+    const unlock = () => this.audio.unlock();
+    for (const type of ['pointerup', 'keydown', 'touchend']) addEventListener(type, unlock, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => this.audio.setHidden(document.hidden));
+    addEventListener('keydown', (e) => this.key(e));
+    addEventListener('hashchange', () => {
+      if (!this.openLink()) this.newGame(this.level.id);
+    });
+    // Safari nerespektuje user-scalable, gesto zoomu je nutné zrušit zvlášť.
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+    document.addEventListener('dblclick', (e) => e.preventDefault());
+  }
+
+  key(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Enter' && e.target.closest?.('button')) return;
+    const action = {
+      h: () => this.hint(), r: () => this.toggleResidual(), m: () => this.toggleSound(), n: () => this.newGame(this.level.id),
+    }[e.key.toLowerCase()];
+    if (action) {
+      if (!e.repeat) action();
+      e.preventDefault();
+    } else if (this.input.key(e)) {
+      this.focusBoard();
+      e.preventDefault();
+    }
+  }
+}
+
+new App();
+
+Object.assign(__exports, {  });
+};
+__modules['audio/engine.mjs'] = (__exports) => {
+const { parseSmf, songNotes } = __require('audio/smf.mjs');
+const { Sequencer } = __require('audio/sequencer.mjs');
+const { Synth } = __require('audio/synth.mjs');
+const { playEffect } = __require('audio/effects.mjs');
+const { createRng } = __require('core/rng.mjs');
+
+const LOOKAHEAD = 0.3;
+const PUMP_MS = 60;
+const PAN = { melodie: 0.12, protihlas: -0.28, arpeggio: 0.34, plochy: 0, basa: 0, bici: -0.08 };
+/** Podíl odkrytých políček, od kterého se stopa přidá. */
+const LAYER_FROM = { plochy: 0, arpeggio: 0, basa: 0.15, melodie: 0.32, protihlas: 0.5, bici: 0.66 };
+
+/** Šum a impulz dozvuku; počítají se předem, aby první kliknutí nečekalo. */
+function prepareSamples(rate) {
+  const rng = createRng('sum');
+  const noise = Float32Array.from({ length: rate * 2 }, () => rng.next() * 2 - 1);
+  const impulse = [0, 1].map(() => {
+    let smooth = 0;
+    const length = Math.floor(rate * 2.2);
+    return Float32Array.from({ length }, (_, i) => {
+      smooth += (rng.next() * 2 - 1 - smooth) * 0.35;
+      return smooth * (1 - i / length) ** 3;
+    });
+  });
+  return { noise, impulse };
+}
+
+const SAMPLE_RATE = 44100;
+
+class AudioEngine {
+  constructor(midiBytes) {
+    this.song = songNotes(parseSmf(midiBytes));
+    this.samples = prepareSamples(SAMPLE_RATE);
+    this.ctx = null;
+    this.volume = { music: 0.6, effects: 0.7, muted: false };
+    this.progress = 0;
+    this.mood = 'play';
+  }
+
+  /** Volá se z gesta uživatele; poprvé vytvoří zvukový řetězec a spustí hudbu. */
+  unlock() {
+    if (!this.ctx) {
+      const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
+      if (!Context) return;
+      try {
+        this.ctx = new Context({ latencyHint: 'interactive' });
+      } catch {
+        return;
+      }
+      this.buildGraph();
+      this.sequencer.start(this.ctx.currentTime + 0.15);
+      setInterval(() => this.pump(), PUMP_MS);
+    }
+    if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
+  }
+
+  buildGraph() {
+    const { ctx } = this;
+    const gain = (value) => {
+      const g = ctx.createGain();
+      g.gain.value = value;
+      return g;
+    };
+    // Vzorky pro kontext s jinou frekvencí jen nepatrně změní barvu šumu.
+    const toBuffer = (channels) => {
+      const buffer = ctx.createBuffer(channels.length, channels[0].length, ctx.sampleRate);
+      channels.forEach((data, k) => buffer.getChannelData(k).set(data));
+      return buffer;
+    };
+    const noise = toBuffer([this.samples.noise]);
+    const impulse = toBuffer(this.samples.impulse);
+
+    this.master = gain(0);
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -16;
+    compressor.ratio.value = 4;
+    this.master.connect(compressor).connect(ctx.destination);
+
+    this.musicVolume = gain(0);
+    this.effectVolume = gain(0);
+    this.moodGain = gain(1);
+    this.moodFilter = ctx.createBiquadFilter();
+    this.moodFilter.type = 'lowpass';
+    this.moodFilter.frequency.value = 14000;
+    const reverb = ctx.createConvolver();
+    reverb.buffer = impulse;
+    const musicSend = gain(0.22);
+    const effectSend = gain(0.16);
+    this.moodFilter.connect(this.moodGain).connect(this.musicVolume).connect(this.master);
+    this.musicVolume.connect(musicSend).connect(reverb);
+    this.effectVolume.connect(this.master);
+    this.effectVolume.connect(effectSend).connect(reverb);
+    reverb.connect(this.master);
+
+    this.layers = {};
+    for (const [name, pan] of Object.entries(PAN)) {
+      const layer = gain(LAYER_FROM[name] === 0 ? 1 : 0);
+      if (ctx.createStereoPanner) {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = pan;
+        layer.connect(panner).connect(this.moodFilter);
+      } else {
+        layer.connect(this.moodFilter);
+      }
+      this.layers[name] = layer;
+    }
+
+    this.synth = new Synth(ctx, noise);
+    this.sequencer = new Sequencer(this.song.notes, this.song.length, (note, when) => {
+      const layer = this.layers[note.name];
+      // Umlčenou stopu není třeba počítat.
+      if (this.progress < LAYER_FROM[note.name] || !this.musicAudible) return;
+      if (note.channel === 9) this.synth.drum(note.note, note.velocity, when, layer);
+      else this.synth.play(note.name, note.note, note.velocity, when, note.duration, layer);
+    });
+    this.applyVolume();
+    this.applyMood();
+    this.applyLayers();
+  }
+
+  get musicAudible() {
+    return !this.volume.muted && this.volume.music > 0;
+  }
+
+  pump() {
+    if (this.ctx.state === 'running') this.sequencer.pump(this.ctx.currentTime, LOOKAHEAD);
+  }
+
+  ramp(param, value, seconds) {
+    const now = this.ctx.currentTime;
+    param.cancelScheduledValues(now);
+    param.setTargetAtTime(value, now, seconds / 3);
+  }
+
+  setVolume(volume) {
+    this.volume = { ...volume };
+    if (this.ctx) this.applyVolume();
+  }
+
+  applyVolume() {
+    const { music, effects, muted } = this.volume;
+    this.ramp(this.master.gain, muted ? 0 : 0.95, 0.15);
+    this.ramp(this.musicVolume.gain, music ** 1.6, 0.15);
+    this.ramp(this.effectVolume.gain, effects ** 1.6, 0.15);
+  }
+
+  /** Postup hry 0–1 přidává další stopy. */
+  setProgress(progress) {
+    this.progress = progress;
+    if (this.ctx) this.applyLayers();
+  }
+
+  applyLayers() {
+    for (const [name, from] of Object.entries(LAYER_FROM)) this.ramp(this.layers[name].gain, this.progress >= from ? 1 : 0, 2);
+  }
+
+  setMood(mood) {
+    this.mood = mood;
+    if (!this.ctx) return;
+    this.applyMood();
+    if (mood === 'won') this.cadence();
+  }
+
+  applyMood() {
+    const target = { play: [14000, 1], lost: [320, 0.5], won: [1800, 0.25] }[this.mood];
+    this.ramp(this.moodFilter.frequency, target[0], 1.2);
+    this.ramp(this.moodGain.gain, target[1], 1.2);
+  }
+
+  /** Závěrečná kadence IV – V – I s durovým koncem. */
+  cadence() {
+    const t = this.ctx.currentTime + 0.35;
+    const chords = [[0, 0.7, [43, 58, 62, 65, 70]], [0.7, 0.7, [45, 57, 61, 64, 73]], [1.4, 2.6, [38, 57, 62, 66, 69, 74]]];
+    for (const [at, length, notes] of chords) {
+      notes.forEach((note, k) => this.synth.play(k === 0 ? 'basa' : 'melodie', note, 0.62, t + at + k * 0.025, length, this.musicVolume));
+    }
+  }
+
+  effect(name, detail = {}) {
+    if (!this.ctx || this.ctx.state !== 'running' || this.volume.muted || this.volume.effects === 0) return;
+    playEffect(this.synth, this.effectVolume, name, detail);
+  }
+
+  /** Skrytá záložka: hodiny kontextu stojí, hudba po návratu naváže. */
+  setHidden(hidden) {
+    if (!this.ctx) return;
+    (hidden ? this.ctx.suspend() : this.ctx.resume()).catch(() => {});
+  }
+}
+
+Object.assign(__exports, { LAYER_FROM, AudioEngine });
+};
+__modules['audio/smf.mjs'] = (__exports) => {
+// Parser Standard MIDI File (formát 0 a 1) a převod na noty v sekundách.
+
+function parseSmf(bytes) {
+  let pos = 0;
+  const u8 = () => {
+    if (pos >= bytes.length) throw new Error('Neočekávaný konec MIDI dat.');
+    return bytes[pos++];
+  };
+  const u16 = () => (u8() << 8) | u8();
+  const u32 = () => u16() * 65536 + u16();
+  const tag = () => String.fromCharCode(u8(), u8(), u8(), u8());
+  const varLen = () => {
+    let value = 0;
+    for (let k = 0; k < 4; k++) {
+      const b = u8();
+      value = (value << 7) | (b & 127);
+      if (!(b & 128)) return value;
+    }
+    throw new Error('Neplatná proměnná délka.');
+  };
+
+  if (tag() !== 'MThd') throw new Error('Chybí hlavička MThd.');
+  const headerLength = u32();
+  const bodyStart = pos;
+  const format = u16();
+  const trackCount = u16();
+  const division = u16();
+  if (division & 0x8000) throw new Error('Časování SMPTE není podporované.');
+  pos = bodyStart + headerLength;
+
+  const tracks = [];
+  while (tracks.length < trackCount) {
+    const id = tag();
+    const length = u32();
+    const end = pos + length;
+    if (id !== 'MTrk') {
+      pos = end;
+      continue;
+    }
+    const events = [];
+    let tick = 0;
+    let running = 0;
+    while (pos < end) {
+      tick += varLen();
+      let status = bytes[pos];
+      if (status & 128) pos++;
+      else if (running) status = running;
+      else throw new Error('Data bez stavového bajtu.');
+      if (status === 0xff) {
+        const meta = u8();
+        const size = varLen();
+        const data = bytes.subarray(pos, pos + size);
+        pos += size;
+        if (meta === 0x51) events.push({ tick, type: 'tempo', usPerBeat: (data[0] << 16) | (data[1] << 8) | data[2] });
+        else if (meta === 0x58) events.push({ tick, type: 'meter', beats: data[0], unit: 2 ** data[1] });
+        else if (meta === 0x03) events.push({ tick, type: 'name', text: new TextDecoder().decode(data) });
+        else if (meta === 0x2f) {
+          events.push({ tick, type: 'end' });
+          break;
+        }
+        continue;
+      }
+      if (status === 0xf0 || status === 0xf7) {
+        pos += varLen();
+        running = 0;
+        continue;
+      }
+      running = status;
+      const kind = status & 0xf0;
+      const channel = status & 15;
+      const a = u8();
+      const b = kind === 0xc0 || kind === 0xd0 ? 0 : u8();
+      if (kind === 0x90 && b > 0) events.push({ tick, type: 'on', channel, note: a, velocity: b });
+      else if (kind === 0x80 || kind === 0x90) events.push({ tick, type: 'off', channel, note: a });
+      else if (kind === 0xc0) events.push({ tick, type: 'program', channel, program: a });
+    }
+    pos = end;
+    tracks.push(events);
+  }
+  return { format, division, tracks };
+}
+
+/** Převod tiků na sekundy se všemi změnami tempa. */
+function tempoMap(song) {
+  const changes = song.tracks.flat().filter((e) => e.type === 'tempo').sort((a, b) => a.tick - b.tick);
+  const points = [{ tick: 0, time: 0, perTick: 0.5 / song.division }];
+  for (const c of changes) {
+    const last = points[points.length - 1];
+    const point = { tick: c.tick, time: last.time + (c.tick - last.tick) * last.perTick, perTick: c.usPerBeat / 1e6 / song.division };
+    if (c.tick === last.tick) points.pop();
+    points.push(point);
+  }
+  return (tick) => {
+    let p = points[0];
+    for (const q of points) if (q.tick <= tick) p = q;
+    return p.time + (tick - p.tick) * p.perTick;
+  };
+}
+
+/** Spáruje note-on s note-off; vrátí noty seřazené podle začátku. */
+function songNotes(song) {
+  const toTime = tempoMap(song);
+  const notes = [];
+  let unmatched = 0;
+  let lastTick = 0;
+  song.tracks.forEach((events, track) => {
+    const name = events.find((e) => e.type === 'name')?.text ?? '';
+    const open = new Map();
+    for (const e of events) {
+      lastTick = Math.max(lastTick, e.tick);
+      if (e.type !== 'on' && e.type !== 'off') continue;
+      const key = e.channel * 128 + e.note;
+      const waiting = open.get(key) ?? [];
+      open.set(key, waiting);
+      if (e.type === 'on') waiting.push(e);
+      else if (!waiting.length) unmatched++;
+      else {
+        const on = waiting.shift();
+        notes.push({
+          track, name, channel: on.channel, note: on.note, velocity: on.velocity / 127,
+          tick: on.tick, endTick: e.tick, start: toTime(on.tick), duration: toTime(e.tick) - toTime(on.tick),
+        });
+      }
+    }
+    for (const list of open.values()) unmatched += list.length;
+  });
+  notes.sort((a, b) => a.start - b.start || a.track - b.track);
+  return { notes, unmatched, lastTick, length: toTime(lastTick) };
+}
+
+Object.assign(__exports, { parseSmf, tempoMap, songNotes });
+};
+__modules['audio/sequencer.mjs'] = (__exports) => {
+/**
+ * Plánovač not ve smyčce. Nezná Web Audio: dostává čas a volá play(nota, čas).
+ * Když se volání opozdí (zamrzlá stránka), posune počátek a nic nedohání.
+ */
+class Sequencer {
+  constructor(notes, length, play) {
+    this.notes = notes;
+    this.length = length;
+    this.play = play;
+    this.origin = null;
+    this.index = 0;
+  }
+
+  start(at) {
+    this.origin = at;
+    this.index = 0;
+  }
+
+  pump(now, lookahead) {
+    if (this.origin === null || !this.notes.length) return;
+    const lag = now - (this.origin + this.notes[this.index].start);
+    if (lag > 0.05) this.origin += lag;
+    for (;;) {
+      const note = this.notes[this.index];
+      const when = this.origin + note.start;
+      if (when >= now + lookahead) return;
+      this.play(note, when);
+      if (++this.index === this.notes.length) {
+        this.index = 0;
+        this.origin += this.length;
+      }
+    }
+  }
+}
+
+Object.assign(__exports, { Sequencer });
+};
+__modules['audio/synth.mjs'] = (__exports) => {
+// Polyfonní syntezátor nad Web Audio s omezeným počtem hlasů.
+
+const MAX_VOICES = 48;
+
+const INSTRUMENTS = {
+  melodie: { waves: [['sine', 1, 0.8], ['triangle', 2, 0.16]], cutoff: 2600, attack: 0.05, decay: 0.3, sustain: 0.75, release: 0.4, level: 0.2, vibrato: 4 },
+  protihlas: { waves: [['square', 1, 0.45], ['sine', 1, 0.4]], cutoff: 900, attack: 0.07, decay: 0.3, sustain: 0.7, release: 0.35, level: 0.12 },
+  arpeggio: { waves: [['triangle', 1, 0.8], ['sine', 3, 0.14]], cutoff: 2200, sweep: 700, attack: 0.004, decay: 0.45, sustain: 0.05, release: 0.5, level: 0.17 },
+  plochy: { waves: [['sawtooth', 1, 0.4, -7], ['sawtooth', 1, 0.4, 7]], cutoff: 620, attack: 0.8, decay: 0.5, sustain: 0.85, release: 1.3, level: 0.085 },
+  basa: { waves: [['sine', 1, 0.8], ['triangle', 1, 0.35]], cutoff: 420, attack: 0.015, decay: 0.5, sustain: 0.6, release: 0.18, level: 0.32 },
+  zvonek: { waves: [['sine', 1, 0.8], ['sine', 2.01, 0.2]], cutoff: 5000, attack: 0.003, decay: 0.35, sustain: 0.02, release: 0.3, level: 0.22 },
+  sonar: { waves: [['sine', 1, 1]], cutoff: 3000, attack: 0.006, decay: 0.8, sustain: 0.03, release: 0.5, level: 0.14 },
+};
+
+const frequency = (note) => 440 * 2 ** ((note - 69) / 12);
+
+class Synth {
+  constructor(ctx, noise) {
+    this.ctx = ctx;
+    this.noise = noise;
+    this.voices = [];
+  }
+
+  /** Uvolní místo: při plném počtu utne nejstarší hlas. */
+  allocate(voice) {
+    if (this.voices.length >= MAX_VOICES) {
+      const oldest = this.voices.shift();
+      const now = this.ctx.currentTime;
+      oldest.amp.gain.cancelScheduledValues(now);
+      oldest.amp.gain.setTargetAtTime(0, now, 0.008);
+      for (const s of oldest.sources) s.stop(now + 0.05);
+    }
+    this.voices.push(voice);
+    voice.sources[0].onended = () => {
+      const k = this.voices.indexOf(voice);
+      if (k >= 0) this.voices.splice(k, 1);
+      voice.amp.disconnect();
+    };
+  }
+
+  play(name, note, velocity, when, duration, out) {
+    const { ctx } = this;
+    const def = INSTRUMENTS[name];
+    const amp = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 0.6;
+    const bright = def.cutoff * (0.6 + 0.6 * velocity);
+    filter.frequency.setValueAtTime(bright, when);
+    if (def.sweep) filter.frequency.setTargetAtTime(def.sweep, when, 0.15);
+    const peak = def.level * velocity;
+    const off = when + Math.max(duration, def.attack);
+    const end = off + def.release * 3;
+    amp.gain.setValueAtTime(0, when);
+    amp.gain.linearRampToValueAtTime(peak, when + def.attack);
+    amp.gain.setTargetAtTime(peak * def.sustain, when + def.attack, def.decay / 2);
+    amp.gain.setTargetAtTime(0, off, def.release / 2);
+    const sources = def.waves.map(([type, ratio, gain, detune = 0]) => {
+      const osc = ctx.createOscillator();
+      const level = ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = frequency(note) * ratio;
+      osc.detune.value = detune;
+      level.gain.value = gain;
+      osc.connect(level).connect(filter);
+      osc.start(when);
+      osc.stop(end);
+      return osc;
+    });
+    if (def.vibrato) {
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.value = 4.6;
+      depth.gain.setValueAtTime(0, when);
+      depth.gain.linearRampToValueAtTime(def.vibrato, when + 0.7);
+      lfo.connect(depth);
+      for (const osc of sources) depth.connect(osc.detune);
+      lfo.start(when);
+      lfo.stop(end);
+      sources.push(lfo);
+    }
+    filter.connect(amp).connect(out);
+    this.allocate({ amp, sources });
+  }
+
+  noiseBurst(when, { type, from, to = from, q = 0.8, level, decay, attack = 0.002 }, out) {
+    const { ctx } = this;
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const amp = ctx.createGain();
+    source.buffer = this.noise;
+    source.loop = true;
+    filter.type = type;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, when);
+    filter.frequency.exponentialRampToValueAtTime(to, when + decay);
+    amp.gain.setValueAtTime(0, when);
+    amp.gain.linearRampToValueAtTime(level, when + attack);
+    amp.gain.setTargetAtTime(0, when + attack, decay / 3);
+    source.connect(filter).connect(amp).connect(out);
+    source.start(when, (when * 0.37) % 1);
+    source.stop(when + decay * 2);
+    this.allocate({ amp, sources: [source] });
+  }
+
+  thump(when, { from, to, level, decay }, out) {
+    const { ctx } = this;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.frequency.setValueAtTime(from, when);
+    osc.frequency.exponentialRampToValueAtTime(to, when + decay * 0.6);
+    amp.gain.setValueAtTime(level, when);
+    amp.gain.setTargetAtTime(0, when, decay / 3);
+    osc.connect(amp).connect(out);
+    osc.start(when);
+    osc.stop(when + decay * 2);
+    this.allocate({ amp, sources: [osc] });
+  }
+
+  drum(note, velocity, when, out) {
+    if (note === 36) this.thump(when, { from: 110, to: 42, level: 0.5 * velocity, decay: 0.26 }, out);
+    else if (note === 37) this.noiseBurst(when, { type: 'bandpass', from: 1700, q: 3, level: 0.3 * velocity, decay: 0.06 }, out);
+    else if (note === 42) this.noiseBurst(when, { type: 'highpass', from: 7500, level: 0.16 * velocity, decay: 0.05 }, out);
+    else this.noiseBurst(when, { type: 'bandpass', from: 5200, q: 1.2, level: 0.22 * velocity, decay: 0.09, attack: 0.02 }, out);
+  }
+}
+
+Object.assign(__exports, { MAX_VOICES, Synth });
+};
+__modules['audio/effects.mjs'] = (__exports) => {
+// Zvukové efekty laděné do d moll.
+
+const SCALE = [0, 3, 5, 7, 10]; // mollová pentatonika
+const MAX_EFFECT_NOTES = 14; // současně naplánované tóny efektů
+
+/** Výška tónu odkrytí roste se signálem; stupnice pokrývá hodnoty 0–40. */
+function signalNote(signal) {
+  const step = Math.min(Math.round(Math.sqrt(Math.max(0, signal)) * 2.4), 16);
+  return 62 + 12 * Math.floor(step / SCALE.length) + SCALE[step % SCALE.length];
+}
+
+let busy = [];
+
+function playEffect(synth, out, name, detail) {
+  const now = synth.ctx.currentTime;
+  busy = busy.filter((end) => end > now);
+  const important = name === 'explosion' || name === 'win';
+  const tone = (instrument, note, velocity, at = 0, length = 0.12) => {
+    if (busy.length >= MAX_EFFECT_NOTES && !important) return;
+    busy.push(now + at + length + 0.2);
+    synth.play(instrument, note, velocity, now + at, length, out);
+  };
+  const noise = (at, def) => {
+    if (busy.length >= MAX_EFFECT_NOTES && !important) return;
+    busy.push(now + at + def.decay);
+    synth.noiseBurst(now + at, def, out);
+  };
+  switch (name) {
+    case 'reveal':
+      tone('zvonek', signalNote(detail.signal), 0.7);
+      break;
+    case 'flood': {
+      const count = Math.min(8, 3 + Math.floor(detail.count / 8));
+      for (let k = 0; k < count; k++) tone('zvonek', 62 + 12 * Math.floor(k / 5) + SCALE[k % 5], 0.5 - k * 0.035, k * 0.055);
+      break;
+    }
+    case 'ping':
+      tone('sonar', 81, 0.6, 0, 0.1);
+      tone('sonar', 81, 0.2, 0.28, 0.1);
+      break;
+    case 'flag':
+      tone('zvonek', 57, 0.8, 0, 0.05);
+      tone('zvonek', 69, 0.6, 0.07, 0.08);
+      break;
+    case 'unflag':
+      tone('zvonek', 69, 0.5, 0, 0.05);
+      tone('zvonek', 57, 0.6, 0.07, 0.08);
+      break;
+    case 'quick':
+      [62, 69, 74, 77].forEach((note, k) => tone('zvonek', note, 0.55, k * 0.035));
+      break;
+    case 'invalid':
+      tone('protihlas', 45, 0.8, 0, 0.07);
+      tone('protihlas', 44, 0.7, 0.1, 0.09);
+      break;
+    case 'explosion':
+      synth.thump(now, { from: 120, to: 28, level: 0.9, decay: 1.1 }, out);
+      noise(0, { type: 'lowpass', from: 2600, to: 90, level: 0.75, decay: 1.4 });
+      noise(0.05, { type: 'bandpass', from: 900, to: 200, level: 0.3, decay: 0.7 });
+      tone('basa', 38, 0.8, 0, 1.2);
+      break;
+    case 'win':
+      [62, 66, 69, 74, 78, 81].forEach((note, k) => tone('zvonek', note, 0.5, k * 0.07, 0.25));
+      break;
+    case 'hint':
+      tone('sonar', 74, 0.6);
+      tone('sonar', 77, 0.5, 0.12);
+      break;
+    case 'button':
+      tone('zvonek', 50, 0.45, 0, 0.03);
+      break;
+    default:
+      throw new Error(`Neznámý efekt ${name}`);
+  }
+}
+
+Object.assign(__exports, { signalNote, playEffect });
+};
+__modules['ui/view.mjs'] = (__exports) => {
+const { signalColor } = __require('ui/colors.mjs');
+
+const NS = 'http://www.w3.org/2000/svg';
+const SIZE = 50;
+const H = SIZE * Math.sqrt(3);
+
+function node(tag, attrs = {}, parent = null) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (parent) parent.append(el);
+  return el;
+}
+
+const hexPoints = (s, dy = 0) => [0, 1, 2, 3, 4, 5]
+  .map((k) => `${(s * Math.cos((k * Math.PI) / 3)).toFixed(2)},${(s * Math.sin((k * Math.PI) / 3) + dy).toFixed(2)}`)
+  .join(' ');
+
+const TRANSIENT = ['just', 'glow', 'pulse', 'shake', 'reveal-mine'];
+
+/** Vykreslení desky do SVG. Stav čte z Game, sám žádný nemění. */
+class BoardView {
+  constructor(svg, geo, theme) {
+    this.svg = svg;
+    this.geo = geo;
+    this.theme = theme;
+    this.cells = [];
+    this.centers = geo.cells.map(({ q, r }) => ({ x: 1.5 * SIZE * q, y: H * (r + q / 2) }));
+    this.timers = new Set();
+    this.focusCell = -1;
+    this.build();
+  }
+
+  build() {
+    const { radius } = this.geo;
+    const w = SIZE * (3 * radius + 2) + 12;
+    const h = H * (2 * radius + 1) + 12;
+    this.svg.setAttribute('viewBox', `${-w / 2} ${-h / 2} ${w} ${h}`);
+    this.svg.style.setProperty('--ratio', w / h);
+    this.svg.replaceChildren();
+    const across = SIZE * 1.5 * radius + SIZE + 15;
+    const bezelR = across / Math.cos(Math.PI / 6);
+    const corner = (R, k) => [R * Math.sin((k * Math.PI) / 3), -R * Math.cos((k * Math.PI) / 3)];
+    const outline = (R) => [0, 1, 2, 3, 4, 5].map((k) => corner(R, k).map((v) => v.toFixed(1)).join(',')).join(' ');
+    const bezel = node('g', { class: 'bezel' }, this.svg);
+    node('polygon', { class: 'bezel-edge', points: outline(bezelR + 14) }, bezel);
+    node('polygon', { class: 'bezel-floor', points: outline(bezelR) }, bezel);
+    this.layer = node('g', { class: 'cells' }, this.svg);
+    this.geo.cells.forEach((_, i) => {
+      const { x, y } = this.centers[i];
+      const g = node('g', { class: 'cell', transform: `translate(${x.toFixed(2)} ${y.toFixed(2)})`, 'data-state': 'hidden' }, this.layer);
+      const body = node('g', { class: 'body' }, g);
+      node('polygon', { class: 'well', points: hexPoints(SIZE * 0.96) }, body);
+      node('circle', { class: 'dot', r: 4 }, body);
+      const num = node('text', { class: 'num', y: 15 }, body);
+      const lid = node('g', { class: 'lid' }, body);
+      node('polygon', { class: 'lid-side', points: hexPoints(SIZE * 0.95) }, lid);
+      node('polygon', { class: 'lid-cap', points: hexPoints(SIZE * 0.85, -3) }, lid);
+      const icon = (name, width, height) => node('use', { href: `#i-${name}`, class: name, x: -width / 2, y: -height / 2, width, height }, body);
+      icon('mine', 64, 64);
+      icon('beacon', 66, 66);
+      icon('flag', 48, 58);
+      node('path', { class: 'cross', d: 'M-26-24 26 24M26-24-26 24' }, body);
+      node('polygon', { class: 'glow-face', points: hexPoints(SIZE * 0.96) }, g);
+      node('polygon', { class: 'ring', points: hexPoints(SIZE * 0.86) }, g);
+      node('polygon', { class: 'mark', points: hexPoints(SIZE * 0.9) }, g);
+      this.cells.push({ g, num, state: 'hidden', text: '' });
+    });
+  }
+
+  stateOf(game, i, peek) {
+    const { board, status } = game;
+    if (!board) return 'hidden';
+    if (board.isMine[i]) {
+      if (status === 'won') return 'beacon';
+      if (game.exploded.includes(i)) return 'boom';
+      if (status === 'lost') return game.flags[i] ? 'flag' : 'mine';
+      if (peek) return game.flags[i] ? 'flag' : 'mine';
+    }
+    if (game.flags[i]) return status === 'lost' ? 'wrong' : 'flag';
+    if (!game.revealed[i]) return 'hidden';
+    return board.signal[i] === 0 ? 'zero' : 'open';
+  }
+
+  render(game, { residual = false, peek = false } = {}) {
+    for (let i = 0; i < this.geo.n; i++) {
+      const cell = this.cells[i];
+      const state = this.stateOf(game, i, peek);
+      if (cell.state !== state) {
+        cell.g.dataset.state = state;
+        cell.state = state;
+      }
+      let text = '';
+      let negative = false;
+      if (state === 'open' || (state === 'zero' && residual && game.flagSum(i) > 0)) {
+        const signal = game.board.signal[i];
+        const value = residual && game.status === 'playing' ? game.residual(i) : signal;
+        negative = value < 0;
+        text = negative ? `−${-value}` : String(value);
+        const tone = signalColor(Math.max(0, value), this.theme);
+        if (cell.tone !== tone) cell.num.style.setProperty('--tone', tone);
+        cell.tone = tone;
+      }
+      if (cell.text !== text) cell.num.textContent = text;
+      cell.text = text;
+      cell.g.classList.toggle('negative', negative);
+    }
+  }
+
+  /** Obrazovkové souřadnice středů všech políček. */
+  screenPoints() {
+    const m = this.svg.getScreenCTM();
+    return this.centers.map(({ x, y }) => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f, scale: m.a }));
+  }
+
+  screenPoint(i) {
+    return this.screenPoints()[i];
+  }
+
+  /** Políčko pod bodem obrazovky, nebo -1. */
+  hit(clientX, clientY) {
+    const m = this.svg.getScreenCTM();
+    if (!m) return -1;
+    const p = this.svg.createSVGPoint();
+    p.x = clientX;
+    p.y = clientY;
+    const { x, y } = p.matrixTransform(m.inverse());
+    const q = x / (1.5 * SIZE);
+    const r = y / H - q / 2;
+    let rq = Math.round(q);
+    let rr = Math.round(r);
+    const rs = Math.round(-q - r);
+    const dq = Math.abs(rq - q);
+    const dr = Math.abs(rr - r);
+    const ds = Math.abs(rs + q + r);
+    if (dq > dr && dq > ds) rq = -rr - rs;
+    else if (dr > ds) rr = -rq - rs;
+    return this.geo.index(rq, rr);
+  }
+
+  /** Zvýrazní tři vrstvy kolem políčka; -1 zvýraznění zruší. */
+  focus(i, pulse = false) {
+    if (i === this.focusCell && !pulse) return;
+    this.focusCell = i;
+    this.cells.forEach(({ g }, j) => {
+      const d = i < 0 ? 9 : this.geo.distanceOf(i, j);
+      for (let k = 0; k <= 3; k++) g.classList.toggle(`h${k}`, d === k);
+    });
+    if (pulse && i >= 0) this.play(this.geo.within[i], 'pulse', (j) => this.geo.distanceOf(i, j) * 90, 700);
+  }
+
+  select(i) {
+    this.cells.forEach(({ g }, j) => g.classList.toggle('selected', j === i));
+  }
+
+  showHint(cell, sources) {
+    this.cells.forEach(({ g }, j) => {
+      g.classList.toggle('hint', j === cell);
+      g.classList.toggle('source', sources.includes(j));
+    });
+  }
+
+  setDelays(list, delay) {
+    for (const i of list) this.cells[i].g.style.setProperty('--d', `${Math.round(delay(i))}ms`);
+  }
+
+  /** Krátkodobá animace přes třídu; po doběhnutí se uklidí. */
+  play(list, name, delay, total) {
+    for (const i of list) this.cells[i].g.classList.remove(name);
+    this.setDelays(list, delay);
+    this.svg.getBoundingClientRect();
+    for (const i of list) this.cells[i].g.classList.add(name);
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      for (const i of list) this.cells[i].g.classList.remove(name);
+    }, total);
+    this.timers.add(timer);
+  }
+
+  all() {
+    return this.geo.cells.map((_, i) => i);
+  }
+
+  /** Otevření políček ve vlně z místa kliku, nejvýše 600 ms. */
+  openWave(opened, origin) {
+    if (!opened.length) return;
+    const far = Math.max(1, ...opened.map((i) => this.geo.distanceOf(origin, i)));
+    const step = Math.min(40, 240 / far);
+    this.play(opened, 'just', (i) => this.geo.distanceOf(origin, i) * step, 1000);
+  }
+
+  explosion(origin) {
+    const all = this.all();
+    this.play(all.filter((i) => ['mine', 'wrong'].includes(this.cells[i].state)), 'reveal-mine', (i) => 260 + this.geo.distanceOf(origin, i) * 90, 2000);
+    this.svg.classList.remove('quake');
+    this.svg.getBoundingClientRect();
+    this.svg.classList.add('quake');
+  }
+
+  victory(origin) {
+    this.play(this.all().filter((i) => this.cells[i].state === 'beacon'), 'glow', (i) => this.geo.distanceOf(origin, i) * 75, 1900);
+  }
+
+  shake(i) {
+    this.play([i], 'shake', () => 0, 400);
+  }
+
+  reset() {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers.clear();
+    this.svg.classList.remove('quake');
+    for (const { g } of this.cells) {
+      g.classList.remove(...TRANSIENT, 'hint', 'source');
+      g.style.removeProperty('--d');
+    }
+    this.focus(-1);
+  }
+}
+
+Object.assign(__exports, { BoardView });
+};
+__modules['ui/colors.mjs'] = (__exports) => {
+// Barva čísla podle signálu. Jas se mění jedním směrem a odstín jde od modré
+// ke žluté či hnědé, takže stupnice funguje i při barvosleposti.
+
+const WELL = { dark: '#0c1615', light: '#fbf8ee', contrast: '#ffffff' };
+
+const STOPS = {
+  dark: [[0, '#6c9cc4'], [6, '#86bcc4'], [13, '#b9cf9a'], [22, '#ecd06a'], [32, '#ffe39a'], [40, '#fff8e6']],
+  light: [[0, '#3f749c'], [6, '#35677c'], [13, '#5c5a2c'], [22, '#6e4310'], [32, '#54260a'], [40, '#2b0d04']],
+};
+
+const parse = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+
+function signalColor(signal, theme) {
+  if (theme === 'contrast') return '#000000';
+  const stops = STOPS[theme];
+  const x = Math.min(40, Math.max(0, signal));
+  let k = 1;
+  while (stops[k][0] < x) k++;
+  const [x0, c0] = stops[k - 1];
+  const [x1, c1] = stops[k];
+  const t = (x - x0) / (x1 - x0);
+  const a = parse(c0);
+  const b = parse(c1);
+  return '#' + a.map((v, j) => Math.round(v + (b[j] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+function luminance(hex) {
+  const [r, g, b] = parse(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+Object.assign(__exports, { WELL, signalColor, luminance, contrast });
+};
+__modules['ui/input.mjs'] = (__exports) => {
+const HOLD_MS = 350;
+const DOUBLE_MS = 380;
+const MOVE_PX = 10;
+
+/**
+ * Převádí myš, dotyk a klávesy na herní akce. handlers:
+ * isOpen(i), reveal(i), flag(i), quick(i), inspect(i), hover(i), flagMode().
+ */
+class BoardInput {
+  constructor(view, handlers) {
+    this.view = view;
+    this.handlers = handlers;
+    this.press = null;
+    this.lastTap = { cell: -1, time: -1e9 };
+    this.cursor = view.geo.index(0, 0);
+    this.cursorVisible = false;
+    this.anchorY = 0;
+    const { svg } = view;
+    svg.addEventListener('contextmenu', (e) => e.preventDefault());
+    svg.addEventListener('pointerdown', (e) => this.down(e));
+    svg.addEventListener('pointermove', (e) => this.move(e));
+    svg.addEventListener('pointerup', (e) => this.up(e));
+    svg.addEventListener('pointercancel', () => this.cancel());
+    svg.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') this.handlers.hover(-1);
+    });
+  }
+
+  cancel() {
+    if (this.press) clearTimeout(this.press.timer);
+    this.press = null;
+  }
+
+  down(e) {
+    this.hideCursor();
+    // Druhý prst ruší rozdělanou akci.
+    if (this.press) {
+      this.press.done = true;
+      clearTimeout(this.press.timer);
+      return;
+    }
+    const cell = this.view.hit(e.clientX, e.clientY);
+    if (cell < 0) return;
+    if (e.pointerType === 'mouse') {
+      if (e.button === 2) this.handlers.flag(cell);
+      if (e.button !== 0) return;
+    }
+    const press = { id: e.pointerId, cell, x: e.clientX, y: e.clientY, done: false, timer: 0 };
+    if (e.pointerType !== 'mouse') {
+      press.timer = setTimeout(() => {
+        press.done = true;
+        if (this.handlers.isOpen(cell)) return;
+        navigator.vibrate?.(25);
+        this.handlers.flag(cell);
+      }, HOLD_MS);
+    }
+    this.press = press;
+  }
+
+  move(e) {
+    if (e.pointerType === 'mouse') this.handlers.hover(this.view.hit(e.clientX, e.clientY));
+    const { press } = this;
+    if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > MOVE_PX) {
+      press.done = true;
+      clearTimeout(press.timer);
+    }
+  }
+
+  up(e) {
+    const { press } = this;
+    if (!press || e.pointerId !== press.id) return;
+    this.cancel();
+    if (press.done || this.view.hit(e.clientX, e.clientY) !== press.cell) return;
+    const { cell } = press;
+    if (!this.handlers.isOpen(cell)) {
+      this.lastTap.cell = -1;
+      if (this.handlers.flagMode()) this.handlers.flag(cell);
+      else this.handlers.reveal(cell);
+      return;
+    }
+    const now = performance.now();
+    if (this.lastTap.cell === cell && now - this.lastTap.time < DOUBLE_MS) {
+      this.lastTap.cell = -1;
+      this.handlers.quick(cell);
+    } else {
+      this.lastTap = { cell, time: now };
+      this.handlers.inspect(cell);
+    }
+  }
+
+  hideCursor() {
+    this.cursorVisible = false;
+    this.view.select(-1);
+  }
+
+  /** Vrátí true, když klávesu zpracovala deska. */
+  key(e) {
+    const step = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    if (step) {
+      if (this.cursorVisible) this.moveCursor(...step);
+      this.showCursor();
+      return true;
+    }
+    const action = { Enter: 'reveal', f: 'flag', F: 'flag', c: 'quick', C: 'quick' }[e.key];
+    if (!action || e.repeat) return Boolean(action);
+    this.showCursor();
+    this.handlers[action](this.cursor);
+    return true;
+  }
+
+  showCursor() {
+    this.cursorVisible = true;
+    this.view.select(this.cursor);
+    this.handlers.hover(this.cursor);
+  }
+
+  /** Do stran se střídá horní a dolní soused, aby výběr držel řádek. */
+  moveCursor(dx, dy) {
+    const { geo } = this.view;
+    const { q, r } = geo.cells[this.cursor];
+    const height = (i) => geo.cells[i].r + geo.cells[i].q / 2;
+    if (dy) {
+      const next = geo.index(q, r + dy);
+      if (next >= 0) this.cursor = next;
+      this.anchorY = height(this.cursor);
+      return;
+    }
+    const options = [geo.index(q + dx, r), geo.index(q + dx, r - dx)].filter((i) => i >= 0);
+    options.sort((a, b) => Math.abs(height(a) - this.anchorY) - Math.abs(height(b) - this.anchorY));
+    if (options.length) [this.cursor] = options;
+  }
+}
+
+Object.assign(__exports, { BoardInput });
+};
+__modules['ui/generation.mjs'] = (__exports) => {
+const { BoardSearch, TIME_LIMIT_MS } = __require('core/generator.mjs');
+
+const SLICE_MS = 10;
+
+/** Generuje desky ve Workeru z Blobu, bez něj po dávkách na hlavním vlákně. */
+class BoardService {
+  constructor(coreSource) {
+    this.job = 0;
+    this.pending = null;
+    this.worker = null;
+    try {
+      const code = `${coreSource}\n__require('core/worker.mjs').serveWorker(self);`;
+      this.url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      this.spawn();
+    } catch {
+      this.worker = null;
+    }
+  }
+
+  spawn() {
+    this.worker = new Worker(this.url);
+    this.worker.onmessage = ({ data }) => {
+      if (this.pending && data.id === this.pending.id) this.finish(data.result);
+    };
+    this.worker.onerror = (event) => {
+      event.preventDefault();
+      this.worker = null;
+      if (this.pending) this.runHere(this.pending);
+    };
+  }
+
+  finish(result) {
+    const { resolve } = this.pending;
+    this.pending = null;
+    resolve(result);
+  }
+
+  generate(levelId, seed, first) {
+    this.cancel();
+    return new Promise((resolve) => {
+      this.pending = { id: ++this.job, levelId, seed, first, resolve };
+      if (this.worker) this.worker.postMessage({ id: this.job, levelId, seed, first });
+      else this.runHere(this.pending);
+    });
+  }
+
+  /** Zahodí rozdělanou práci; její příslib se už nesplní. */
+  cancel() {
+    if (!this.pending) return;
+    this.pending = null;
+    if (this.worker) {
+      this.worker.terminate();
+      this.spawn();
+    }
+  }
+
+  runHere(job) {
+    const search = new BoardSearch(job.levelId, job.seed, job.first);
+    const start = performance.now();
+    const slice = () => {
+      if (this.pending !== job) return;
+      const sliceStart = performance.now();
+      do {
+        const found = search.tryNext();
+        if (found) return this.finish(found);
+        if (search.fallback && performance.now() - start > TIME_LIMIT_MS) return this.finish(search.fallback);
+      } while (performance.now() - sliceStart < SLICE_MS);
+      setTimeout(slice, 0);
+    };
+    setTimeout(slice, 0);
+  }
+}
+
+Object.assign(__exports, { BoardService });
+};
+__modules['ui/particles.mjs'] = (__exports) => {
+// Ozdobné částice na překryvném canvasu; běží jen, když je co kreslit.
+
+class Particles {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.items = [];
+    this.running = false;
+    this.enabled = () => true;
+    this.resize();
+    addEventListener('resize', () => this.resize());
+  }
+
+  resize() {
+    this.ratio = Math.min(2, devicePixelRatio || 1);
+    this.canvas.width = Math.round(innerWidth * this.ratio);
+    this.canvas.height = Math.round(innerHeight * this.ratio);
+  }
+
+  add(items) {
+    if (!this.enabled() || !this.ctx) return;
+    this.items.push(...items);
+    if (this.running) return;
+    this.running = true;
+    this.last = performance.now();
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  clear() {
+    this.items = [];
+  }
+
+  burst({ x, y, scale }, { count, speed, colors, life, size, gravity = 0, lift = 0 }) {
+    const items = [];
+    for (let k = 0; k < count; k++) {
+      const angle = Math.random() * Math.PI * 2;
+      const v = speed * scale * (0.25 + Math.random() * 0.75);
+      items.push({
+        x, y, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v - lift * scale,
+        gravity: gravity * scale, age: 0, life: life * (0.5 + Math.random() * 0.5),
+        size: size * scale * (0.5 + Math.random()), color: colors[k % colors.length],
+        turn: Math.random() * 6, spin: (Math.random() - 0.5) * 12,
+      });
+    }
+    this.add(items);
+  }
+
+  ring({ x, y, scale }, { radius, life, color, width }) {
+    this.add([{ ring: true, x, y, radius: radius * scale, width: width * scale, age: 0, life, color }]);
+  }
+
+  /** Vlna zablesknutí políček; jeden canvas je levnější než desítky vrstev SVG. */
+  hexWave(points, { delay, life, color, peak }) {
+    this.add(points.map(({ x, y, scale }, i) => ({ hex: true, x, y, size: 48 * scale, age: -delay(i) / 1000, life, color, peak })));
+  }
+
+  frame(time) {
+    const dt = Math.min(0.05, Math.max(0, (time - this.last) / 1000));
+    this.last = time;
+    const { ctx } = this;
+    ctx.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    this.items = this.items.filter((p) => (p.age += dt) < p.life);
+    for (const p of this.items) {
+      if (p.age < 0) continue;
+      const t = p.age / p.life;
+      if (p.hex) {
+        const size = p.size * (0.7 + 0.3 * Math.min(1, t * 3));
+        ctx.globalAlpha = p.peak * (t < 0.25 ? t * 4 : (1 - t) / 0.75);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) ctx.lineTo(p.x + size * Math.cos((k * Math.PI) / 3), p.y + size * Math.sin((k * Math.PI) / 3));
+        ctx.fill();
+        continue;
+      }
+      ctx.globalAlpha = (1 - t) ** 1.5;
+      if (p.ring) {
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = p.width * (1 - t) + 1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * (1 - (1 - t) ** 2.2), 0, Math.PI * 2);
+        ctx.stroke();
+        continue;
+      }
+      const drag = Math.exp(-2.2 * dt);
+      p.vx *= drag;
+      p.vy = p.vy * drag + p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.turn += p.spin * dt;
+      ctx.fillStyle = p.color;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.turn);
+      ctx.beginPath();
+      ctx.moveTo(p.size, 0);
+      ctx.lineTo(-p.size * 0.6, p.size * 0.7);
+      ctx.lineTo(-p.size * 0.5, -p.size * 0.6);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    if (this.items.length) requestAnimationFrame((t) => this.frame(t));
+    else this.running = false;
+  }
+}
+
+Object.assign(__exports, { Particles });
+};
+__modules['ui/tutorial.mjs'] = (__exports) => {
+const { createGeometry } = __require('core/hex.mjs');
+const { makeBoard } = __require('core/board.mjs');
+const { Game } = __require('core/game.mjs');
+const { BoardView } = __require('ui/view.mjs');
+const { BoardInput } = __require('ui/input.mjs');
+
+const GEO = createGeometry(4);
+
+/** Kroky návodu. onAction vrací text odezvy; done() rozhoduje o splnění. */
+const STEPS = [
+  {
+    title: 'Mina vysílá signál',
+    text: 'Kolem miny jsou tři vrstvy. V první je signál 3, ve druhé 2, ve třetí 1, dál nic. Klepni postupně na políčko s hodnotou 3, 2 a 1.',
+    mines: [[0, 0]], open: 'all', peek: true,
+    setup: (s) => { s.seen = new Set(); },
+    inspect(s, i) {
+      const v = s.game.board.signal[i];
+      if (v > 0) s.seen.add(v);
+      const rest = [3, 2, 1].filter((x) => !s.seen.has(x));
+      return rest.length ? `Tohle políčko má signál ${v}. Ještě najdi: ${rest.join(', ')}.` : 'Přesně tak. Takhle vysílá každá mina.';
+    },
+    done: (s) => s.seen.size === 3,
+  },
+  {
+    title: 'Signály se sčítají',
+    text: 'Kde se dosahy min překrývají, hodnoty se sečtou. Klepni na políčko, které je v první vrstvě jedné miny a ve třetí vrstvě druhé: 3 + 1 = 4.',
+    mines: [[-2, 0], [2, 0]], open: 'all', peek: true,
+    setup: (s) => { s.ok = false; },
+    inspect(s, i) {
+      const near = s.game.board.mines.map((m) => GEO.distanceOf(m, i)).sort();
+      const parts = near.map((d) => [3, 3, 2, 1][d] ?? 0);
+      if (near[0] === 1 && near[1] === 3) {
+        s.ok = true;
+        return 'Ano, 3 + 1 = 4.';
+      }
+      return `Tady je to ${parts.join(' + ')} = ${parts[0] + parts[1]}. Zkus políčko hned vedle jedné miny směrem ke druhé.`;
+    },
+    done: (s) => s.ok,
+  },
+  {
+    title: 'Ticho se otevře samo',
+    text: 'Políčko bez signálu je nula. Odkryje se s ním celá souvislá oblast nul, ale čísla na jejím okraji zůstanou zakrytá. Odkryj políčko daleko od miny.',
+    mines: [[-3, 0]], open: [], peek: true,
+    setup: (s) => { s.ok = false; },
+    after(s, result) {
+      if (result.type === 'flood') {
+        s.ok = true;
+        return 'Nuly jsou otevřené. V první hře začínáš nulou vždycky.';
+      }
+      return 'Tohle políčko ještě signál má. Zkus to dál od miny.';
+    },
+    done: (s) => s.ok,
+  },
+  {
+    title: 'Označ minu vlajkou',
+    text: 'Obě trojky sousedí s jediným společným zakrytým políčkem, tam je mina. Dej na něj vlajku: pravým tlačítkem, podržením prstu, nebo klávesou F.',
+    mines: [[0, 0]], open: [[-1, 0], [1, 0], [0, 4]], peek: false,
+    after: (s, result) => (result.type === 'flag' ? 'Mina je označená a nejde omylem odkrýt.' : ''),
+    done: (s) => s.game.flags[GEO.index(0, 0)] === 1,
+  },
+  {
+    title: 'Rychlé odkrytí',
+    text: 'Když vlajky kolem čísla dávají přesně jeho hodnotu, dvojklik na číslo odkryje všechno ostatní do vzdálenosti 3. Dvakrát klepni na levou trojku (klávesa C).',
+    mines: [[0, 0]], open: [[-1, 0], [1, 0], [0, 4]], flags: [[0, 0]], peek: false,
+    setup: (s) => { s.ok = false; },
+    after(s, result) {
+      if (result.type === 'quick') {
+        s.ok = true;
+        return 'Hotovo. Rychlé odkrytí ušetří většinu klikání, ale při špatné vlajce vybuchne mina.';
+      }
+      return '';
+    },
+    done: (s) => s.ok,
+  },
+];
+
+class Tutorial {
+  constructor({ dialog, theme, onEffect, onClose }) {
+    this.dialog = dialog;
+    this.onEffect = onEffect;
+    const find = (id) => dialog.querySelector(`#tutorial-${id}`);
+    this.parts = { step: find('step'), title: find('title'), text: find('text'), next: find('next') };
+    this.view = new BoardView(find('board'), GEO, theme);
+    this.input = new BoardInput(this.view, {
+      isOpen: (i) => this.game.revealed[i] === 1 || this.isShownMine(i),
+      flagMode: () => false,
+      hover: (i) => this.view.focus(i),
+      reveal: (i) => this.act('reveal', i),
+      flag: (i) => this.act('toggleFlag', i),
+      quick: (i) => this.act('quickReveal', i),
+      inspect: (i) => this.inspect(i),
+    });
+    find('skip').addEventListener('click', () => dialog.close());
+    this.parts.next.addEventListener('click', () => {
+      if (this.index + 1 < STEPS.length) this.show(this.index + 1);
+      else dialog.close();
+    });
+    dialog.addEventListener('close', onClose);
+    dialog.addEventListener('keydown', (e) => {
+      if (e.target.closest('button') && e.key === 'Enter') return;
+      if (this.input.key(e)) e.preventDefault();
+    });
+  }
+
+  isShownMine(i) {
+    return Boolean(this.step.peek && this.game.board.isMine[i]);
+  }
+
+  open() {
+    this.show(0);
+    this.dialog.showModal();
+    this.view.svg.focus({ preventScroll: true });
+  }
+
+  setTheme(theme) {
+    this.view.theme = theme;
+    if (this.game) this.render();
+  }
+
+  show(index) {
+    const step = STEPS[index];
+    this.index = index;
+    this.step = step;
+    const at = ([q, r]) => GEO.index(q, r);
+    this.game = new Game(GEO, step.mines.length);
+    this.game.board = makeBoard(GEO, step.mines.map(at));
+    this.game.status = 'playing';
+    const open = step.open === 'all' ? this.view.all().filter((i) => !this.game.board.isMine[i]) : step.open.map(at);
+    this.game.openSafe(open);
+    for (const f of step.flags ?? []) this.game.toggleFlag(at(f));
+    step.setup?.(this);
+    this.view.reset();
+    this.parts.step.textContent = `Návod, krok ${index + 1} z ${STEPS.length}`;
+    this.parts.title.textContent = step.title;
+    this.parts.text.textContent = step.text;
+    this.render();
+  }
+
+  render() {
+    this.view.render(this.game, { peek: this.step.peek });
+    const done = this.step.done(this);
+    this.parts.next.disabled = !done;
+    this.parts.next.firstElementChild.textContent = this.index + 1 < STEPS.length ? 'Další' : 'Začít hrát';
+  }
+
+  say(text) {
+    if (text) this.parts.text.textContent = text;
+  }
+
+  inspect(i) {
+    this.view.focus(i, true);
+    this.onEffect('ping');
+    if (this.isShownMine(i)) this.say('Tady je mina. Zkus políčka kolem ní.');
+    else if (this.step.inspect) this.say(this.step.inspect(this, i));
+    this.render();
+  }
+
+  act(method, i) {
+    if (method === 'reveal' && this.game.board.isMine[i] && !this.game.flags[i]) {
+      this.view.shake(i);
+      this.onEffect('invalid');
+      this.say('Pozor, tady je mina. V opravdové hře by to byla prohra.');
+      return;
+    }
+    if (method === 'toggleFlag' && !this.game.board.isMine[i] && !this.game.revealed[i]) {
+      this.view.shake(i);
+      this.onEffect('invalid');
+      this.say('Tady mina není. Hledej políčko, které sousedí s oběma trojkami.');
+      return;
+    }
+    // Výhra na cvičné desce nic neukončuje, proto se stav vrací na hru.
+    const result = this.game[method](i);
+    this.game.status = 'playing';
+    if (result.type === 'none') {
+      if (result.reason === 'mismatch') {
+        this.view.shake(i);
+        this.onEffect('invalid');
+        this.say('Vlajky kolem tohoto čísla nedávají přesně jeho hodnotu.');
+      }
+      return;
+    }
+    this.render();
+    this.view.openWave(result.opened, i);
+    this.onEffect(result.type, { signal: this.game.board.signal[i], count: result.opened.length });
+    if (this.step.after) this.say(this.step.after(this, result));
+    this.render();
+  }
+}
+
+Object.assign(__exports, { Tutorial });
+};
+__modules['ui/storage.mjs'] = (__exports) => {
+// Nastavení a rekordy v localStorage; bez něj hra běží dál jen s pamětí stránky.
+const KEY = 'signal-hexminy';
+
+const DEFAULTS = {
+  theme: null, music: 60, effects: 70, muted: false, residual: false, level: 1, tutorialDone: false, records: {},
+};
+
+function loadStore() {
+  let saved = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(KEY)) || {};
+  } catch {
+    saved = {};
+  }
+  const data = { ...DEFAULTS, records: {} };
+  const percent = (v) => Number.isFinite(v) && v >= 0 && v <= 100;
+  if (['dark', 'light', 'contrast'].includes(saved.theme)) data.theme = saved.theme;
+  for (const key of ['music', 'effects']) if (percent(saved[key])) data[key] = saved[key];
+  for (const key of ['muted', 'residual', 'tutorialDone']) data[key] = saved[key] === true;
+  if ([1, 2, 3, 4, 5].includes(saved.level)) data.level = saved.level;
+  for (const id of [1, 2, 3, 4, 5]) {
+    const r = saved.records?.[id];
+    if (r && Number.isFinite(r.time) && Number.isFinite(r.clicks)) data.records[id] = { time: r.time, clicks: r.clicks };
+  }
+  return data;
+}
+
+function saveStore(data) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data));
+  } catch {
+    // Uložení je jen pohodlí navíc, hra na něm nezávisí.
+  }
+}
+
+Object.assign(__exports, { loadStore, saveStore });
+};
+__modules['ui/czech.mjs'] = (__exports) => {
+/** Tvar podle počtu: 1 mina, 2 miny, 5 min. */
+function plural(n, one, few, many) {
+  const k = Math.abs(n);
+  return `${n} ${k === 1 ? one : k >= 2 && k <= 4 ? few : many}`;
+}
+
+const minesText = (n) => plural(n, 'mina', 'miny', 'min');
+const clicksText = (n) => plural(n, 'klik', 'kliky', 'kliků');
+
+function timeText(seconds) {
+  const s = Math.floor(seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor(s / 60) % 60;
+  const two = (x) => String(x).padStart(2, '0');
+  return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
+}
+
+Object.assign(__exports, { plural, minesText, clicksText, timeText });
+};
+__require('ui/main.mjs');
+</script>
+</body>
+</html>
